@@ -1,6 +1,7 @@
 // Bundle JS, inline CSS + data, write ../docs/index.html (one self-contained page).
 // Env: AP_DATA  data file (default src/data/ap.json, produced by the pipeline);
-//      BUILD_OUT_DIR  write index.html there instead of ../docs (tests).
+//      BUILD_OUT_DIR  write the build there instead of ../docs (tests): index.html, robots.txt, sitemap.xml, llms.txt,
+//      site.css and state/. A custom AP_DATA requires BUILD_OUT_DIR, so a fixture build never overwrites committed docs/.
 // Only a build with neither set updates vercel.json's CSP hashes.
 import { build, transform } from 'esbuild';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
@@ -115,6 +116,10 @@ if (!process.env.BUILD_OUT_DIR && !process.env.AP_DATA) {
   writeFileSync(vercelPath, vercel.replace(/("Content-Security-Policy",\s*"value": ")[^"]*"/, `$1${csp}"`));
 }
 
+if (process.env.AP_DATA && !process.env.BUILD_OUT_DIR) {
+  console.error('AP_DATA is set without BUILD_OUT_DIR: refusing to overwrite the committed docs/ with non-default data. Set BUILD_OUT_DIR=<dir>.');
+  process.exit(1);
+}
 const outDir = process.env.BUILD_OUT_DIR ?? fileURLToPath(here('../docs/'));
 mkdirSync(outDir, { recursive: true });
 writeFileSync(join(outDir, 'index.html'), doc);

@@ -6,7 +6,7 @@ import { fmtDays, fmtNum, fmtPct, fmtSigned, plural, shownGap } from './src/js/f
 import { link } from './src/js/router.js';
 import { hcrisSource } from './src/js/content.js';
 import { SITE, DISCLAIMER } from './src/js/site.js';
-import { CHECK_DATA_NOTE } from './src/js/views/hospital.js';
+import { CHECK_DATA_NOTE, LEFT_OUT_NOTE } from './src/js/views/hospital.js';
 import { excludedCount } from './src/js/views/methodsCopy.js';
 
 const DASH = '—';
@@ -59,8 +59,8 @@ export function exclusionNote(D) {
   const m = D.meta ?? {};
   const excluded = excludedCount(m);
   const states = m.rules?.excludedStates ?? [];
-  return `Only hospitals whose FY${m.latestFy} cost report passes the data checks are listed: ${fmtNum(m.nClean)} of ${fmtNum(m.nAcute)} `
-    + `short-term acute care ${plural(m.nAcute, 'report')}; ${fmtNum(excluded)} ${plural(excluded, 'is', 'are')} left out${states.length ? `, including every hospital in ${states.join(' and ')}` : ''}. `
+  return `${LEFT_OUT_NOTE} Listed here: ${fmtNum(m.nClean)} of ${fmtNum(m.nAcute)} short-term acute care ${plural(m.nAcute, 'report')} for FY${m.latestFy}; `
+    + `${fmtNum(excluded)} ${plural(excluded, 'is', 'are')} left out${states.length ? `, including every hospital in ${states.map(stateName).join(', ')}` : ''}. `
     + 'The rules and the count for each are on the Methods page.';
 }
 
@@ -68,7 +68,6 @@ const sources = (D) => {
   const find = (re) => (D.content?.sources ?? []).find((s) => re.test(s.label));
   return { hcris: hcrisSource(D), hgi: find(/Hospital General Information/i), medpac: find(/MedPAC, Report to the Congress/i) };
 };
-const licenseUrl = `${SITE.repo}/blob/main/LICENSE`;
 const abs = (path) => `${SITE.url}${path}`;
 const person = { '@type': 'Person', name: 'Dalton Haslam' };
 
@@ -84,7 +83,7 @@ function datasetLd(D, { name, description, path }) {
   const { hcris } = sources(D);
   return {
     '@context': 'https://schema.org', '@type': 'Dataset', name, description, url: abs(path), creator: person,
-    ...(hcris?.url ? { isBasedOn: hcris.url } : {}), temporalCoverage: `FY${D.meta.latestFy}`, license: licenseUrl,
+    ...(hcris?.url ? { isBasedOn: hcris.url } : {}), temporalCoverage: `FY${D.meta.latestFy}`,
   };
 }
 
@@ -153,10 +152,19 @@ export function renderStatePage(D, group, assets) {
   return page(D, { title, description, path, body, ld: ldJson(datasetLd(D, { name: title, description, path })) }, assets);
 }
 
+// "49 states and DC", from the codes actually present (DC and the territories are not states).
+const NON_STATES = new Set(['DC', 'PR', 'GU', 'VI', 'AS', 'MP']);
+function placesPhrase(groups) {
+  const n = groups.filter((g) => !NON_STATES.has(g.st)).length;
+  const dc = groups.some((g) => g.st === 'DC');
+  const terr = groups.some((g) => NON_STATES.has(g.st) && g.st !== 'DC');
+  return `${fmtNum(n)} ${plural(n, 'state')}${dc ? ' and DC' : ''}${terr ? ' and territories' : ''}`;
+}
+
 export function renderStateIndex(D, groups, assets) {
   const path = '/state/';
   const title = `${SUBJECT}, by state`;
-  const description = `Hospital-by-hospital tables for ${fmtNum(groups.length)} states and territories, from FY${D.meta.latestFy} cost reports.`;
+  const description = `Hospital-by-hospital tables for ${placesPhrase(groups)}, from FY${D.meta.latestFy} cost reports.`;
   const items = groups.map((g) => `<li><a href="${statePath(g.st)}">${esc(g.name)}</a> (${fmtNum(g.hospitals.length)} ${plural(g.hospitals.length, 'hospital')})</li>`).join('');
   const body = `<h1>${esc(title)}</h1><p>${sourceLine(D)}</p><p><a href="/">&larr; Interactive view</a></p>`
     + `<ul class="mlist">${items}</ul><p class="card__note">${esc(exclusionNote(D))}</p>`;

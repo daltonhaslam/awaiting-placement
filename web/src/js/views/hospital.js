@@ -59,10 +59,13 @@ function ctaNote(x) {
   return note && h('span', { class: 'card__note' }, note);
 }
 
+// Who is left out of the data; also the note on the per-state pages (state-pages.mjs).
+export const LEFT_OUT_NOTE = 'A hospital is left out when its cost report fails the checks described in the methods, '
+  + 'or when it is not a short-term acute care hospital (critical access hospitals, for example).';
+
 const notFound = (D) => renderNotFound(D, {
   title: 'Hospital not found',
-  lead: 'No hospital in this data has that CCN. A hospital is left out when its cost report fails the checks described in the methods, '
-    + 'or when it is not a short-term acute care hospital (critical access hospitals, for example).',
+  lead: `No hospital in this data has that CCN. ${LEFT_OUT_NOTE}`,
 });
 
 export function renderHospital(D, id) {

@@ -189,3 +189,12 @@ test('hospitals sort by name with a locale-aware compare: "Carilion" before "CJW
   const D = { hospitals: [{ id: '2', st: 'VA', name: 'CJW Medical Center' }, { id: '1', st: 'VA', name: 'Carilion Roanoke' }, { id: '0', st: 'VA', name: 'carilion roanoke' }] };
   assert.deepEqual(stateGroups(D)[0].hospitals.map((x) => x.id), ['0', '1', '2']);
 });
+
+test('a fixture build without BUILD_OUT_DIR refuses, and Dataset JSON-LD makes no license claim', () => {
+  assert.throws(() => execFileSync('node', ['build.mjs'], { cwd, env: { ...process.env, AP_DATA: 'test/fixtures/ap.min.json', BUILD_OUT_DIR: '' }, stdio: 'pipe' }),
+    (e) => /BUILD_OUT_DIR/.test(String(e.stderr)));
+  const html = read(outA, 'state/index.html');
+  assert.ok(ldBlocks(html).every((b) => !('license' in b)));
+  assert.ok(/for 49 states and DC,/.test(html), 'index description counts states and DC separately');
+  assert.ok(!/territories/.test(html));
+});
