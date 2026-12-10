@@ -60,7 +60,7 @@ export function exclusionNote(D) {
   const excluded = excludedCount(m);
   const states = m.rules?.excludedStates ?? [];
   return `${LEFT_OUT_NOTE} Listed here: ${fmtNum(m.nClean)} of ${fmtNum(m.nAcute)} short-term acute care ${plural(m.nAcute, 'report')} for FY${m.latestFy}; `
-    + `${fmtNum(excluded)} ${plural(excluded, 'is', 'are')} left out${states.length ? `, including every hospital in ${states.map(stateName).join(', ')}` : ''}. `
+    + `${fmtNum(excluded)} ${plural(excluded, 'is', 'are')} left out${states.length ? `, including every hospital in ${new Intl.ListFormat('en', { type: 'conjunction' }).format(states.map(stateName))}` : ''}. `
     + 'The rules and the count for each are on the Methods page.';
 }
 

@@ -198,3 +198,8 @@ test('a fixture build without BUILD_OUT_DIR refuses, and Dataset JSON-LD makes n
   assert.ok(/for 49 states and DC,/.test(html), 'index description counts states and DC separately');
   assert.ok(!/territories/.test(html));
 });
+
+test('exclusion note lists excluded states as an English list', () => {
+  const note = exclusionNote({ meta: { latestFy: 2024, nClean: 1, nAcute: 3, exclusions: { a: 2 }, rules: { excludedStates: ['PR', 'MD'] } } });
+  assert.ok(note.includes('every hospital in Puerto Rico and Maryland.'), note);
+});
