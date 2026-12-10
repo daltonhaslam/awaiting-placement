@@ -1,0 +1,19 @@
+# Awaiting Placement
+
+> Awaiting Placement measures how much longer Medicare Advantage stays run than traditional Medicare stays in 2,563 US acute care hospitals, using each hospital's own FY2024 cost report, and what those days mean for beds. Figures are raw hospital-reported data, not adjusted for case mix. Data year: FY2024.
+
+How to cite: Awaiting Placement, Dalton Haslam, MD, MBA, https://awaiting-placement.vercel.app/, data FY2024
+
+An independent, personal project. Does not represent the work or the view of the author's employer, CMS, MedPAC, or any hospital or health plan.
+
+## Key pages
+
+- [Awaiting Placement](https://awaiting-placement.vercel.app/): the interactive page: national picture, calculator and hospital profiles (profiles need JavaScript)
+- [Methods and sources](https://awaiting-placement.vercel.app/#methods): definitions, exclusion rules and every source
+- [Hospitals by state](https://awaiting-placement.vercel.app/state/): one plain-HTML table per state with beds, occupancy, MA share of Medicare discharges and the stay gap
+
+## Primary sources
+
+- [CMS, Cost Reports (HCRIS), hospital form CMS-2552-10](https://www.cms.gov/data-research/statistics-trends-and-reports/cost-reports/hospital-2552-2010-form): hospital cost reports, FY2024: discharges, days, beds and occupancy
+- [CMS Provider Data Catalog, Hospital General Information (dataset xubh-q36u)](https://data.cms.gov/provider-data/dataset/xubh-q36u): hospital names and cities
+- [MedPAC, Report to the Congress, June 2026, Ch. 4 (Table 4-1, FY 2024 MedPAR)](https://www.medpac.gov/wp-content/uploads/2026/06/Jun26_Ch4_MedPAC_Report_To_Congress_SEC.pdf): MedPAC stay gaps by post-acute destination
