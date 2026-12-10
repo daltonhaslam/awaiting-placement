@@ -24,6 +24,7 @@ const read = (out, p) => readFileSync(join(out, p), 'utf8');
 const doc = (html) => parseHTML(html).document;
 const ldBlocks = (html) => [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
 const ROW = (document, id) => [...document.querySelectorAll('tbody tr')].find((tr) => tr.children[0].textContent === id);
+const collate = new Intl.Collator('en', { sensitivity: 'base' }).compare;
 const cells = (tr) => [...tr.children].map((c) => c.textContent);
 
 test('hospitalCells mirrors the profile: rounding, signs, flagged occupancy, dash for no data, never NaN', () => {
@@ -66,8 +67,7 @@ test('state groups: sorted by name, every hospital present, none excluded or emp
   assert.equal(groups.reduce((n, g) => n + g.hospitals.length, 0), real.meta.nClean);
   assert.ok(!groups.some((g) => ['MD', 'PR'].includes(g.st)), 'excluded states stay excluded');
   assert.deepEqual(groups.map((g) => g.name), [...groups.map((g) => g.name)].sort());
-  const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-  for (const g of groups) assert.deepEqual(g.hospitals.map((x) => x.name), [...g.hospitals.map((x) => x.name)].sort(cmp));
+  for (const g of groups) assert.deepEqual(g.hospitals.map((x) => x.name), [...g.hospitals.map((x) => x.name)].sort(collate));
 });
 
 test('built state page (Virginia): H1, caption, scoped headers, links, pinned rows, canonical, no script, no CSV', () => {
@@ -82,7 +82,7 @@ test('built state page (Virginia): H1, caption, scoped headers, links, pinned ro
   const rows = [...document.querySelectorAll('tbody tr')];
   assert.equal(rows.length, n);
   const names = rows.map((tr) => tr.children[1].textContent);
-  assert.deepEqual(names, [...names].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
+  assert.deepEqual(names, [...names].sort(collate));
   for (const tr of rows) {
     const id = tr.children[0].textContent;
     assert.equal(tr.querySelector('a').getAttribute('href'), `/#hospital-${id}`);
@@ -183,4 +183,9 @@ test('a second build is byte-identical for every generated file', () => {
   assert.deepEqual(walk(outB, 'state'), stateFiles);
   for (const f of [...files, ...stateFiles]) assert.equal(read(outA, f), read(outB, f), f);
   assert.doesNotMatch(read(outA, 'state/va/index.html'), /20\d\d-\d\d-\d\d/);
+});
+
+test('hospitals sort by name with a locale-aware compare: "Carilion" before "CJW"', () => {
+  const D = { hospitals: [{ id: '2', st: 'VA', name: 'CJW Medical Center' }, { id: '1', st: 'VA', name: 'Carilion Roanoke' }, { id: '0', st: 'VA', name: 'carilion roanoke' }] };
+  assert.deepEqual(stateGroups(D)[0].hospitals.map((x) => x.id), ['0', '1', '2']);
 });

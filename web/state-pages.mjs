@@ -2,11 +2,12 @@
 // sitemap.xml, llms.txt, and the home page's JSON-LD. Everything is a pure function of the parsed contract (the object
 // that becomes #ap-data) and the site constants, so a rebuild is byte-identical: no dates, no unordered iteration.
 // The numbers use the hospital profile's own formatters (src/js/format.js) and wording; nothing is retyped here.
-import { fmtDays, fmtNum, fmtPct, fmtSigned, isNum, plural, shownGap } from './src/js/format.js';
+import { fmtDays, fmtNum, fmtPct, fmtSigned, plural, shownGap } from './src/js/format.js';
 import { link } from './src/js/router.js';
 import { hcrisSource } from './src/js/content.js';
 import { SITE, DISCLAIMER } from './src/js/site.js';
 import { CHECK_DATA_NOTE } from './src/js/views/hospital.js';
+import { excludedCount } from './src/js/views/methodsCopy.js';
 
 const DASH = '—';
 // The profile's own wording for a flagged occupancy figure (views/hospital.js), shown instead of a number.
@@ -29,7 +30,11 @@ export const STATE_NAMES = {
 export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 // JSON inside <script type="application/ld+json">: '<' is escaped, so no string can close the element.
 export const ldJson = (obj) => `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, '\\u003c')}</script>`;
-const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+// Locale-aware, fixed-locale compare: "Carilion" sorts before "CJW" as a reader expects, and the order never depends on the machine.
+const collator = new Intl.Collator('en', { sensitivity: 'base' });
+const byText = collator.compare;
+// The state pages' own stylesheet is the page's CSS plus this rule; the inlined copy in index.html is untouched.
+export const STATE_CSS = 'caption{text-align:left}';
 
 export const statePath = (st) => `/state/${st.toLowerCase()}/`;
 export const stateName = (st) => STATE_NAMES[st] ?? st;
@@ -52,8 +57,7 @@ export function stateGroups(D) {
 // One shared sentence about who is left out, from the same meta the Methods table reads (counts are never typed here).
 export function exclusionNote(D) {
   const m = D.meta ?? {};
-  const ex = m.exclusions ?? {};
-  const excluded = Object.values(ex).filter(isNum).reduce((a, b) => a + b, 0);
+  const excluded = excludedCount(m);
   const states = m.rules?.excludedStates ?? [];
   return `Only hospitals whose FY${m.latestFy} cost report passes the data checks are listed: ${fmtNum(m.nClean)} of ${fmtNum(m.nAcute)} `
     + `short-term acute care ${plural(m.nAcute, 'report')}; ${fmtNum(excluded)} ${plural(excluded, 'is', 'are')} left out${states.length ? `, including every hospital in ${states.join(' and ')}` : ''}. `

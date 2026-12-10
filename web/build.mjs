@@ -11,7 +11,7 @@ import { SITE, THEME_KEY, PUBLISHED } from './src/js/site.js';
 import { SECTIONS, parseHash, bootPage } from './src/js/router.js';
 import { cardImageUrl, cardNumbers, cssColor, iconSvg } from './og-card.mjs';
 import { prerender } from './prerender.mjs';
-import { stateGroups, renderStatePage, renderStateIndex, robotsTxt, sitemapXml, llmsTxt, websiteLd, ldJson, statePath } from './state-pages.mjs';
+import { stateGroups, renderStatePage, renderStateIndex, robotsTxt, sitemapXml, llmsTxt, websiteLd, ldJson, statePath, STATE_CSS } from './state-pages.mjs';
 
 const here = (p) => new URL(p, import.meta.url);
 const read = (p) => readFileSync(here(p), 'utf8');
@@ -128,7 +128,7 @@ const groups = stateGroups(parsed);
 const assets = { cssHref: '/site.css', preload: PRELOAD_ABS, footer: pre.footer.replace('href="#methods"', 'href="/#methods"') };
 rmSync(join(outDir, 'state'), { recursive: true, force: true }); // a state that left the data leaves no stale page
 mkdirSync(join(outDir, 'state'), { recursive: true });
-writeFileSync(join(outDir, 'site.css'), css);
+writeFileSync(join(outDir, 'site.css'), css + STATE_CSS);
 writeFileSync(join(outDir, 'robots.txt'), robotsTxt());
 writeFileSync(join(outDir, 'sitemap.xml'), sitemapXml(groups));
 writeFileSync(join(outDir, 'llms.txt'), llmsTxt(parsed));

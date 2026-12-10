@@ -1,4 +1,4 @@
-import { fmtNum, fmtPct, fmt1, fmtDate } from '../format.js';
+import { fmtNum, fmtPct, fmt1, fmtDate, isNum } from '../format.js';
 import { FILL_LO, FILL_HI } from '../model.js';
 
 // The methods page's static wording: exclusion rules, definitions, formulas and the input table.
@@ -24,6 +24,8 @@ export function ruleLabels(r = {}) {
 }
 
 // Which CCNs are read: the short-term acute range, and the critical access range that is left out. Null when the data has no rules.
+// Hospitals left out for any reason: the sum of the per-rule exclusion counts in the data (Methods table, state pages).
+export const excludedCount = (m) => Object.values(m?.exclusions ?? {}).filter(isNum).reduce((a, b) => a + b, 0);
 export const ccnRanges = (r) => (r?.acuteSuffix && r?.cahSuffix
   ? { acute: `${pad4(r.acuteSuffix[0])} to ${pad4(r.acuteSuffix[1])}`, cah: `${r.cahSuffix[0]} to ${r.cahSuffix[1]}` } : null);
 
