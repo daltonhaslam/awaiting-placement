@@ -94,13 +94,16 @@ export function hospitalCells(x) {
     beds: fmtNum(x.beds),
     occ: x.occFlag ? OCC_FLAGGED : fmtPct(x.occ),
     ma: fmtPct(x.ma),
+    maDays: fmtDays(x.maAlos),
+    ffsDays: fmtDays(x.ffsAlos),
     gap: fmtSigned(shownGap(x), fmtDays) + (x.checkData ? ' (check data)' : ''),
   };
 }
 
 const COLS = [
   ['CCN', false], ['Hospital', false], ['City', false], ['Beds', true], ['Occupancy', true],
-  ['MA share of Medicare discharges', true], ['Stay gap, MA vs traditional Medicare', true],
+  ['MA share of Medicare discharges', true],
+  ['Stay, Medicare Advantage', true], ['Stay, traditional Medicare', true], ['Stay gap, MA vs traditional Medicare', true],
 ];
 
 // Shared page frame. `assets` = { cssHref, preload, footer }. No script: the tables read as plain HTML.
@@ -130,13 +133,13 @@ export function renderStatePage(D, group, assets) {
   const rows = hospitals.map((x) => {
     const c = hospitalCells(x);
     return `<tr><td>${esc(x.id)}</td><th scope="row" class="dtable__name"><a href="/${link('hospital', x.id)}">${esc(x.name)}</a></th><td>${esc(x.city ?? DASH)}</td>`
-      + `<td class="num">${esc(c.beds)}</td><td class="num">${esc(c.occ)}</td><td class="num">${esc(c.ma)}</td><td class="num">${esc(c.gap)}</td></tr>`;
+      + `<td class="num">${esc(c.beds)}</td><td class="num">${esc(c.occ)}</td><td class="num">${esc(c.ma)}</td><td class="num">${esc(c.maDays)}</td><td class="num">${esc(c.ffsDays)}</td><td class="num">${esc(c.gap)}</td></tr>`;
   }).join('');
   const hasFlag = hospitals.some((x) => x.occFlag);
   const hasCheck = hospitals.some((x) => x.checkData);
   const title = `${name}: ${SUBJECT}, hospital by hospital`;
   const nHosp = hospitals.length;
-  const description = `${fmtNum(nHosp)} ${name} ${plural(nHosp, 'hospital')}: beds, occupancy, MA share of Medicare discharges and the stay gap, from FY${D.meta.latestFy} cost reports.`;
+  const description = `${fmtNum(nHosp)} ${name} ${plural(nHosp, 'hospital')}: beds, occupancy, MA share of Medicare discharges, mean stay for Medicare Advantage and traditional Medicare, and the stay gap, from FY${D.meta.latestFy} cost reports.`;
   const body = `<h1>${esc(title)}</h1>`
     + `<p class="profile__lead">How long Medicare Advantage and traditional Medicare stays run at each hospital, from its own cost report: raw figures, not adjusted for case mix.</p>`
     + `<p>${sourceLine(D)}</p>`
@@ -198,7 +201,7 @@ export function llmsTxt(D) {
     '',
     `- [${SITE.name}](${abs('/')}): the interactive page: national picture, calculator and hospital profiles (profiles need JavaScript)`,
     `- [Methods and sources](${abs('/#methods')}): definitions, exclusion rules and every source`,
-    `- [Hospitals by state](${abs('/state/')}): one plain-HTML table per state with beds, occupancy, MA share of Medicare discharges and the stay gap`,
+    `- [Hospitals by state](${abs('/state/')}): one plain-HTML table per state with beds, occupancy, MA share of Medicare discharges, mean stay for Medicare Advantage and traditional Medicare, and the stay gap`,
     '',
     '## Primary sources',
     '',

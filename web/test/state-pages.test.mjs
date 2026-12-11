@@ -31,13 +31,13 @@ test('hospitalCells mirrors the profile: rounding, signs, flagged occupancy, das
   const D = real.hospitals;
   const get = (id) => D.find((x) => x.id === id);
   // 334 beds, occupancy 84.6% -> 85%, MA share 59.6% -> 60%, gap from displayed stays 6.3 - 5.7 = +0.6 days
-  assert.deepEqual(hospitalCells(get('010001')), { beds: '334', occ: '85%', ma: '60%', gap: '+0.6 days' });
+  assert.deepEqual(hospitalCells(get('010001')), { beds: '334', occ: '85%', ma: '60%', maDays: '6.3 days', ffsDays: '5.7 days', gap: '+0.6 days' });
   // occupancy 109.7% is flagged: the profile's wording, not a number
   assert.equal(hospitalCells(get('050262')).occ, 'looks off in this cost report');
   // a checkData hospital keeps its gap and says so
   assert.match(hospitalCells(get('010008')).gap, /^[+−]\d+\.\d days \(check data\)$/);
   const blank = hospitalCells({ id: '1', beds: null, occ: null, ma: undefined, maAlos: null, ffsAlos: null, gap: null });
-  assert.deepEqual(blank, { beds: '—', occ: '—', ma: '—', gap: '—' });
+  assert.deepEqual(blank, { beds: '—', occ: '—', ma: '—', maDays: '—', ffsDays: '—', gap: '—' });
 });
 
 test('tricky names are escaped in the table, title, attributes and JSON-LD; missing numbers show the dash', () => {
@@ -52,7 +52,7 @@ test('tricky names are escaped in the table, title, attributes and JSON-LD; miss
   assert.ok(html.includes('St. Mary&#39;s &amp; &quot;Ascension&quot; Hôpital &lt;b&gt;'));
   const tr = ROW(doc(html), D.hospitals[0].id);
   assert.equal(tr.children[1].textContent, 'St. Mary\'s & "Ascension" Hôpital <b>');
-  assert.deepEqual(cells(tr).slice(3), ['—', '—', '—', '—']);
+  assert.deepEqual(cells(tr).slice(3), ['—', '—', '—', '—', '—', '—']);
   assert.doesNotMatch(html, /NaN|undefined|Infinity|\[object/);
   for (const b of ldBlocks(html)) assert.ok(b['@type']);
   // JSON-LD built from a hostile string stays parseable and cannot close its script element
@@ -76,7 +76,7 @@ test('built state page (Virginia): H1, caption, scoped headers, links, pinned ro
   assert.equal(document.querySelector('h1').textContent, 'Virginia: Medicare Advantage and hospital length of stay, hospital by hospital');
   assert.ok(document.querySelector('table > caption'));
   const heads = [...document.querySelectorAll('thead th')];
-  assert.deepEqual(heads.map((t) => t.textContent), ['CCN', 'Hospital', 'City', 'Beds', 'Occupancy', 'MA share of Medicare discharges', 'Stay gap, MA vs traditional Medicare']);
+  assert.deepEqual(heads.map((t) => t.textContent), ['CCN', 'Hospital', 'City', 'Beds', 'Occupancy', 'MA share of Medicare discharges', 'Stay, Medicare Advantage', 'Stay, traditional Medicare', 'Stay gap, MA vs traditional Medicare']);
   assert.ok(heads.every((t) => t.getAttribute('scope') === 'col'));
   const n = real.hospitals.filter((x) => x.st === 'VA').length;
   const rows = [...document.querySelectorAll('tbody tr')];
@@ -107,8 +107,8 @@ test('built state page (Virginia): H1, caption, scoped headers, links, pinned ro
 
 test('state page shows the profile\'s figures for pinned hospitals (Alabama; flagged occupancy in California; check-data in Alabama)', () => {
   const al = doc(read(outA, 'state/al/index.html'));
-  assert.deepEqual(cells(ROW(al, '010001')), ['010001', 'Southeast Health Medical Center', 'Dothan', '334', '85%', '60%', '+0.6 days']);
-  assert.match(cells(ROW(al, '010008'))[6], /\(check data\)$/);
+  assert.deepEqual(cells(ROW(al, '010001')), ['010001', 'Southeast Health Medical Center', 'Dothan', '334', '85%', '60%', '6.3 days', '5.7 days', '+0.6 days']);
+  assert.match(cells(ROW(al, '010008'))[8], /\(check data\)$/);
   const ca = doc(read(outA, 'state/ca/index.html'));
   assert.equal(cells(ROW(ca, '050262'))[4], 'looks off in this cost report');
 });

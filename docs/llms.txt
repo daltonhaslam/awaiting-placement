@@ -10,7 +10,7 @@ An independent, personal project. Does not represent the work or the view of the
 
 - [Awaiting Placement](https://awaiting-placement.vercel.app/): the interactive page: national picture, calculator and hospital profiles (profiles need JavaScript)
 - [Methods and sources](https://awaiting-placement.vercel.app/#methods): definitions, exclusion rules and every source
-- [Hospitals by state](https://awaiting-placement.vercel.app/state/): one plain-HTML table per state with beds, occupancy, MA share of Medicare discharges and the stay gap
+- [Hospitals by state](https://awaiting-placement.vercel.app/state/): one plain-HTML table per state with beds, occupancy, MA share of Medicare discharges, mean stay for Medicare Advantage and traditional Medicare, and the stay gap
 
 ## Primary sources
 
