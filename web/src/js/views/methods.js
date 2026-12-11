@@ -5,7 +5,7 @@ import { sourceLinks, assumptionList, keepIds, SRC_TYPE } from '../ui/source.js'
 import { DEST_LABEL } from '../ui/sign.js';
 import { ltchShare } from '../content.js';
 import { dateline } from '../ui/dateline.js';
-import { INPUTS, ccnRanges, definitions, formulas, occRange, ruleLabels } from './methodsCopy.js';
+import { INPUTS, ccnRanges, excludedCount, definitions, formulas, occRange, ruleLabels } from './methodsCopy.js';
 
 // The methods page: sources, how the cost-report figures are built, the calculator's formulas and assumptions,
 // limitations, and who made the site. Counts and figures are read from the data; only the rules are written here.
@@ -69,7 +69,7 @@ function costReportPart(D) {
   const m = D.meta ?? {};
   const fy = m.latestFy;
   const ex = m.exclusions ?? {};
-  const excluded = Object.values(ex).filter(isNum).reduce((a, b) => a + b, 0);
+  const excluded = excludedCount(m);
   const cc = m.crossCheck;
   const fys = list(m.trendFys);
   const covid = list(m.covidFys);

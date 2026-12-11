@@ -37,6 +37,9 @@ jobs:
         run: |
           BUILD_OUT_DIR="$RUNNER_TEMP/rebuild" node build.mjs
           cmp "$RUNNER_TEMP/rebuild/index.html" ../docs/index.html
+          # The machine-readable surface (state pages, robots.txt, sitemap.xml, llms.txt, site.css) comes from the same build.
+          for f in robots.txt sitemap.xml llms.txt site.css; do cmp "$RUNNER_TEMP/rebuild/$f" "../docs/$f"; done
+          diff -r "$RUNNER_TEMP/rebuild/state" ../docs/state
       # The e2e scripts drive the installed Google Chrome Stable (Playwright channel "chrome"), as they do locally.
       # ubuntu-latest ships it; install it only if missing. The checks need no network: the fonts are self-hosted.
       - name: Chrome for the e2e checks

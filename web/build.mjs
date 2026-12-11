@@ -1,9 +1,10 @@
 // Bundle JS, inline CSS + data, write ../docs/index.html (one self-contained page).
 // Env: AP_DATA  data file (default src/data/ap.json, produced by the pipeline);
-//      BUILD_OUT_DIR  write index.html there instead of ../docs (tests).
+//      BUILD_OUT_DIR  write the build there instead of ../docs (tests): index.html, robots.txt, sitemap.xml, llms.txt,
+//      site.css and state/. A custom AP_DATA requires BUILD_OUT_DIR, so a fixture build never overwrites committed docs/.
 // Only a build with neither set updates vercel.json's CSP hashes.
 import { build, transform } from 'esbuild';
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { escapeInlineScript, cspHash, withScriptHashes } from './inline-script.mjs';
 import { fileURLToPath } from 'node:url';
 import { join, resolve } from 'node:path';
@@ -11,6 +12,7 @@ import { SITE, THEME_KEY, PUBLISHED } from './src/js/site.js';
 import { SECTIONS, parseHash, bootPage } from './src/js/router.js';
 import { cardImageUrl, cardNumbers, cssColor, iconSvg } from './og-card.mjs';
 import { prerender } from './prerender.mjs';
+import { stateGroups, renderStatePage, renderStateIndex, robotsTxt, sitemapXml, llmsTxt, websiteLd, ldJson, statePath, STATE_CSS } from './state-pages.mjs';
 
 const here = (p) => new URL(p, import.meta.url);
 const read = (p) => readFileSync(here(p), 'utf8');
@@ -36,6 +38,8 @@ const PRELOAD = ['big-shoulders-display', 'overpass'].map((f) => {
   if (!href) throw new Error(`fonts.css: no ${f} file`);
   return `<link rel="preload" href="${href}" as="font" type="font/woff2" crossorigin>`;
 }).join('');
+// The same preloads for pages in /state/<xx>/, which load the stylesheet and fonts by absolute path.
+const PRELOAD_ABS = PRELOAD.replace(/href="fonts\//g, 'href="/fonts/');
 // Print: every token the dark theme overrides gets its light value back (the first definition in tokens.css is the light
 // one), at a specificity both dark selectors lose to, so Night mode never prints light ink on white paper.
 const lightForPrint = darkDecls.match(/--[\w-]+(?=:)/g).map((k) => {
@@ -97,7 +101,7 @@ const fill = (html, name, markup) => {
 };
 const body = fill(fill(read('src/shell.html'), 'main', pre.main), 'footer', pre.footer);
 const doc = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="color-scheme" content="light dark">`
-  + `<title>${attr(title)}</title><meta name="description" content="${attr(DESC)}"><link rel="canonical" href="${CANON}">${THEME_COLOR}`
+  + `<title>${attr(title)}</title><meta name="description" content="${attr(DESC)}"><link rel="canonical" href="${CANON}">${ldJson(websiteLd(parsed))}${THEME_COLOR}`
   + `<meta property="og:title" content="${attr(title)}"><meta property="og:description" content="${attr(DESC)}"><meta property="og:type" content="website"><meta property="og:url" content="${CANON}">`
   + `<meta property="og:site_name" content="${attr(SITE.name)}"><meta property="og:locale" content="en_US">${OG}`
   + `${HEAD}${ICON}${PRELOAD}<style>${css}</style></head><body>${body}`
@@ -112,8 +116,30 @@ if (!process.env.BUILD_OUT_DIR && !process.env.AP_DATA) {
   writeFileSync(vercelPath, vercel.replace(/("Content-Security-Policy",\s*"value": ")[^"]*"/, `$1${csp}"`));
 }
 
+if (process.env.AP_DATA && !process.env.BUILD_OUT_DIR) {
+  console.error('AP_DATA is set without BUILD_OUT_DIR: refusing to overwrite the committed docs/ with non-default data. Set BUILD_OUT_DIR=<dir>.');
+  process.exit(1);
+}
 const outDir = process.env.BUILD_OUT_DIR ?? fileURLToPath(here('../docs/'));
 mkdirSync(outDir, { recursive: true });
 writeFileSync(join(outDir, 'index.html'), doc);
 const kb = (s) => `${(Buffer.byteLength(s) / 1024).toFixed(0)} KB`;
 console.log(`${join(outDir, 'index.html')} ${kb(doc)} (js ${kb(js)}, css ${kb(css)}, data ${kb(data)}, pre-rendered ${kb(pre.main + pre.footer)})`);
+
+// Machine-readable surface, from the same parsed data as the page: robots.txt, sitemap.xml, llms.txt, and one plain-HTML
+// table per state at /state/<xx>/ (plus /state/). The state pages link /site.css (same CSS as the inlined copy; the CSP's
+// style-src 'self' allows it) and carry no script. Output is a pure function of the data: a rebuild is byte-identical.
+const groups = stateGroups(parsed);
+const assets = { cssHref: '/site.css', preload: PRELOAD_ABS, footer: pre.footer.replace('href="#methods"', 'href="/#methods"') };
+rmSync(join(outDir, 'state'), { recursive: true, force: true }); // a state that left the data leaves no stale page
+mkdirSync(join(outDir, 'state'), { recursive: true });
+writeFileSync(join(outDir, 'site.css'), css + STATE_CSS);
+writeFileSync(join(outDir, 'robots.txt'), robotsTxt());
+writeFileSync(join(outDir, 'sitemap.xml'), sitemapXml(groups));
+writeFileSync(join(outDir, 'llms.txt'), llmsTxt(parsed));
+writeFileSync(join(outDir, 'state', 'index.html'), renderStateIndex(parsed, groups, assets));
+for (const g of groups) {
+  mkdirSync(join(outDir, statePath(g.st)), { recursive: true });
+  writeFileSync(join(outDir, statePath(g.st), 'index.html'), renderStatePage(parsed, g, assets));
+}
+console.log(`${groups.length} state pages, sitemap.xml, robots.txt, llms.txt, site.css`);

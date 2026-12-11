@@ -268,7 +268,7 @@ test('the card shows the hero numbers, with their unit and coverage beside them'
 
 test('committed docs/index.html: every executable inline-script hash is in vercel.json script-src, and vice versa', () => {
   const doc = readFileSync(new URL('../../docs/index.html', import.meta.url), 'utf8');
-  const hashes = [...doc.matchAll(/<script(?![^>]*\btype="application\/json")[^>]*>([\s\S]*?)<\/script>/g)]
+  const hashes = [...doc.matchAll(/<script(?![^>]*\btype="application\/(?:ld\+)?json")[^>]*>([\s\S]*?)<\/script>/g)]
     .filter((m) => !/\bsrc=/.test(m[0].slice(0, m[0].indexOf('>'))))
     .map((m) => cspHash(m[1]));
   assert.ok(hashes.length >= 2, 'expected at least the theme and app scripts');
