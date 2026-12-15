@@ -88,4 +88,7 @@ def display_name(hgi_name, cost_report_name):
     if not name:
         return name
     name = " ".join(name.split())
+    # Cost reports sometimes file a name inverted, "UNIVERSITY OF TEXAS M D ANDERSON CANCER CENTER,THE"
+    if m := re.fullmatch(r"(.+?)\s*,\s*the", name, re.IGNORECASE):
+        name = f"{'THE' if name == name.upper() else 'The'} {m[1]}"
     return name if name != name.upper() else smart_title(name)

@@ -75,8 +75,8 @@
     "name": "hospital_general_info",
     "file": "Hospital_General_Information.csv",
     "unzip": false,
-    "sha256": "f874f09fef895a1ccf5bb7392dcbb2be05c9860339261b093fe00f0c1b013480",
-    "url": "https://data.cms.gov/provider-data/sites/default/files/resources/893c372430d9d71a1c52737d01239d47_1785189955/Hospital_General_Information.csv",
-    "note": "CMS Provider Data Catalog: Hospital General Information (dataset xubh-q36u, modified 2026-07-22). Display names."
+    "sha256": "ff2a82a7149975fb86348e7f901aa3bcd9f3701e8b0ecd0ab34702df193ff559",
+    "url": "https://data.cms.gov/provider-data/sites/default/files/resources/d3bf87c5505155f549d603688414f3c6_1793059553/Hospital_General_Information_2.csv",
+    "note": "CMS Provider Data Catalog: Hospital General Information (dataset xubh-q36u, modified 2026-10-26). Display names."
   }
 ]

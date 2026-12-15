@@ -41,6 +41,13 @@ class T(unittest.TestCase):
         empty = {k: '' for k in BASE}; empty['ccn'] = '010001'
         clean.exclusion_reason(clean.derive(empty))
         clean.occ_flag(clean.derive(empty))
+    def test_blank_line_1_counts_special_care_days(self):
+        # A hospital with all its Medicare days on lines 8 to 12 (CCN 670025 in FY2024) is kept.
+        d = self.d(ffs_days_l1='', ffs_days_icu=4500)
+        self.assertAlmostEqual(d['ffs_days'], 4500)
+        self.assertIsNone(clean.exclusion_reason(d))
+        self.assertIsNone(self.d(ffs_days_l1='', ffs_days_icu='')['ffs_days'])
+        self.assertEqual(clean.exclusion_reason(self.d(ffs_days_l1='', ffs_days_icu='')), 'inconsistent')
     def test_order_no_ma_before_blank_inconsistent(self):
         self.assertEqual(clean.exclusion_reason(self.d(beds='', ma_disch=0, ma_days=0)), 'no_ma')
     def test_zero_bed_days(self):

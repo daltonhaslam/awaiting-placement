@@ -120,6 +120,9 @@ def load_content(dir):
         for k in ('label', 'value', 'why'):
             if not str(a.get(k, '')).strip():
                 _fail(f"assumptions.{a['key']}", f'missing {k}')
+    ipps = medpac['t41'].get('ipps')
+    if not isinstance(ipps, dict) or not all(isinstance(ipps.get(k), (int, float)) for k in ('maLos', 'ffsLos')):
+        _fail('medpac.t41.ipps', 'needs maLos and ffsLos (Table 4-1, IPPS row)')
     rows = medpac['t41']['rows']
     if {r['dest'] for r in rows} != {'home', 'hha', 'snf', 'irf'}:
         _fail('medpac.t41.rows', 'needs home, hha, snf, irf')

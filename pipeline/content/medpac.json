@@ -15,6 +15,14 @@
    "adj": 0.6,
    "adjPct": 11.2
   },
+  "ipps": {
+   "maLos": 5.7,
+   "ffsLos": 5.3,
+   "diff": 0.4,
+   "diffPct": 8.1,
+   "adj": 0.6,
+   "adjPct": 11.2
+  },
   "rows": [
    {
     "dest": "home",

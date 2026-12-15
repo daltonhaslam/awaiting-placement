@@ -59,7 +59,11 @@ def derive(row):
     # Blank means zero for these (HCRIS omits zero cells)
     for k in ('ffs_days_icu', 'nursery_days', 'ma_disch', 'ma_days'):
         d[k] = _num(row.get(k)) or 0.0
-    d['ffs_days'] = None if d['ffs_days_l1'] is None else d['ffs_days_l1'] + d['ffs_days_icu']
+    # Traditional Medicare days are line 1 plus lines 8 to 12. A blank line 1 is zero, like the other blank cells: a
+    # hospital whose Medicare beds are all special-care units (a heart hospital, say) reports its days on lines 8 to 12
+    # only. With nothing on either, the days are missing and the report is excluded as inconsistent.
+    tm_days = (d['ffs_days_l1'] or 0.0) + d['ffs_days_icu']
+    d['ffs_days'] = tm_days if d['ffs_days_l1'] is not None or tm_days else None
     d['ffs_alos'] = _div(d['ffs_days'], d['ffs_disch'])
     d['ma_alos'] = _div(d['ma_days'], d['ma_disch'])
     d['gap'] = None if d['ma_alos'] is None or d['ffs_alos'] is None else d['ma_alos'] - d['ffs_alos']

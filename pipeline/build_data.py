@@ -33,6 +33,10 @@ OUT_PATH = ROOT / 'web' / 'src' / 'data' / 'ap.json'
 
 REASONS = ['state', 'period', 'no_ma', 'ma_volume', 'ffs_volume', 'inconsistent', 'alos']
 MIN_ROWS_PER_YEAR = 2000
+# Shares and stays are published at 6 decimals and rounded only for display, once (the page shows shares to whole or
+# tenth percents and stays to tenths). Rounding them here to display-like precision would round twice and misstate
+# about 5% of cells by one unit; test_build checks that every shown value equals the full-precision one rounded once.
+DATA_DP = 6
 COVID_FYS = [2020, 2021, 2022]
 DESTS = ['home', 'hha', 'snf', 'irf']
 MODEL_STATIC = {
@@ -129,6 +133,10 @@ def classify(rows):
     return out
 
 
+def r6(x):
+    return round(x, DATA_DP)
+
+
 def _median(ds, k):
     return statistics.median(d[k] for d in ds)
 
@@ -144,8 +152,10 @@ def derive_medpac(medpac):
     # MedPAC's labeled rehab share is inpatient rehab alone (long-term care hospitals are a separate, smaller segment).
     ma = sept['mix']['ma']
     mix = {'home': ma['none'], 'hha': ma['hha'], 'snf': ma['snf'], 'irf': ma['irf']}
-    all_ = medpac['t41']['all']
-    return lenses, mix, {'ma': all_['maLos'], 'ffs': all_['ffsLos'], 'fy': medpac['t41']['fy']}
+    # The cross-check compares like with like: Table 4-1's IPPS row (its "All" row also pools critical access hospitals,
+    # which this site leaves out).
+    ipps = medpac['t41']['ipps']
+    return lenses, mix, {'ma': ipps['maLos'], 'ffs': ipps['ffsLos'], 'fy': medpac['t41']['fy']}
 
 
 def fmt_days(v):
@@ -215,8 +225,7 @@ def _build(names_checked=False):
     series = []
     for fy in fys:
         w = weighted(by_fy[fy])
-        series.append({'fy': fy, 'n': len(by_fy[fy]), 'maShare': round(w['maShare'], 3),
-                       'maAlos': round(w['maAlos'], 2), 'ffsAlos': round(w['ffsAlos'], 2)})
+        series.append({'fy': fy, 'n': len(by_fy[fy]), **{k: r6(v) for k, v in w.items()}})
     wl = weighted(by_fy[latest])
 
     def stays_effect(lens):
@@ -230,7 +239,7 @@ def _build(names_checked=False):
         out = []
         for fy in fys:
             d = by_year[fy].get(ccn)
-            out.append([round(d['ma_share'], 3), round(d['ma_alos'], 2), round(d['ffs_alos'], 2)] if d else None)
+            out.append([r6(d['ma_share']), r6(d['ma_alos']), r6(d['ffs_alos'])] if d else None)
         return out
 
     hospitals = []
@@ -241,11 +250,11 @@ def _build(names_checked=False):
             'id': d['ccn'],
             'name': names.display_name(g.get('name'), d['name']),
             'city': names.smart_title(' '.join(city.split())),
-            'st': d['state'], 'beds': int(d['beds']), 'occ': round(d['occ'], 3), 'occFlag': clean.occ_flag(d),
+            'st': d['state'], 'beds': int(d['beds']), 'occ': r6(d['occ']), 'occFlag': clean.occ_flag(d),
             # Counts are annual: a report that is not a year long is scaled to 365 days (periodDays says so).
             'dis': round(d['tot_disch_yr']), 'maDis': round(d['ma_disch_yr']), 'ffsDis': round(d['ffs_disch_yr']),
-            'mcr': round(d['mcr'], 3), 'ma': round(d['ma_share'], 3),
-            'maAlos': round(d['ma_alos'], 2), 'ffsAlos': round(d['ffs_alos'], 2), 'gap': round(d['gap'], 2),
+            'mcr': r6(d['mcr']), 'ma': r6(d['ma_share']), 'maAlos': r6(d['ma_alos']), 'ffsAlos': r6(d['ffs_alos']),
+            'gap': r6(d['gap']),
             'teach': d['teach'], 'trend': trend_of(d['ccn']),
             **({'checkData': True} if clean.check_data(d) else {}),  # omitted when false, to keep the file small
             **({'periodDays': int(d['period_days'])} if clean.is_scaled(d) else {}),
@@ -256,7 +265,8 @@ def _build(names_checked=False):
     # The assumption values quote the model's defaults and its discharge mix, so they cannot disagree with the calculator.
     sept = content['medpac']['sept']
     dflt = MODEL_STATIC['defaults']
-    fills = {'medianOcc': f"{statistics.median(h['occ'] for h in hospitals) * 100:.1f}%", 'latestFy': str(latest),
+    # Occupancies flagged as implausible are not shown, so they stay out of every median too.
+    fills = {'medianOcc': f"{statistics.median(h['occ'] for h in hospitals if not h['occFlag']) * 100:.1f}%", 'latestFy': str(latest),
              'pacYear': str(sept['year']), 'irfStaysMa': str(sept['staysPer1000']['ma']['irf']),
              'irfStaysFfs': str(sept['staysPer1000']['ffs']['irf']),
              't0Days': fmt_days(dflt['t0']), 't1Days': fmt_days(dflt['t1']),
@@ -283,7 +293,7 @@ def _build(names_checked=False):
     for pid, label, note, pred in PRESETS:
         grp = [d for d in by_fy[latest] if pred(d)]
         presets.append({'id': pid, 'label': label, 'note': note, 'n': len(grp), 'beds': round(_median(grp, 'beds')),
-                        'occ': round(_median(grp, 'occ'), 3),
+                        'occ': round(statistics.median(d['occ'] for d in grp if not clean.occ_flag(d)), 3),
                         'dis': round(_median(grp, 'tot_disch_yr')),
                         'mcr': round(_median(grp, 'mcr'), 3), 'ma': round(_median(grp, 'ma_share'), 3)})
 
@@ -298,15 +308,15 @@ def _build(names_checked=False):
         'meta': {'latestFy': latest, 'trendFys': fys, 'covidFys': COVID_FYS, 'rules': clean.rules(),
                  'builtOn': max(d['fy_end'] for d in ds), 'nClean': len(by_fy[latest]), 'nAcute': cov['acute'],
                  'exclusions': {k: cov[k] for k in REASONS},
-                 'crossCheck': {'hcris': {'ma': round(wl['maAlos'], 2), 'ffs': round(wl['ffsAlos'], 2)}, 'medpac': medpac_all}},
+                 'crossCheck': {'hcris': {'ma': r6(wl['maAlos']), 'ffs': r6(wl['ffsAlos'])}, 'medpac': medpac_all}},
         'national': {'series': series,
                      'context': {'maStays2023': ma_stays, 'placement': stays_effect('placement'),
                                  'adjusted': stays_effect('adjusted')}},
         'model': {'dests': DESTS, 'lenses': lenses, 'mix': mix, **MODEL_STATIC},
         'presets': presets,
         'hospitals': hospitals,
-        'gapHist': {'binWidth': w, 'bins': bins, 'median': round(pct(gaps, .5), 2), 'p10': round(pct(gaps, .1), 2),
-                    'p90': round(pct(gaps, .9), 2)},
+        'gapHist': {'binWidth': w, 'bins': bins, 'median': r6(pct(gaps, .5)), 'p10': r6(pct(gaps, .1)),
+                    'p90': r6(pct(gaps, .9))},
         'content': content,
     }, all_cov
 

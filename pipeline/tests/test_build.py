@@ -25,6 +25,29 @@ class T(unittest.TestCase):
         m = self.out['meta']['crossCheck']['medpac']
         self.assertAlmostEqual(h['ma'], m['ma'], delta=0.2)
         self.assertAlmostEqual(h['ffs'], m['ffs'], delta=0.2)
+    def test_each_shown_value_is_rounded_once(self):
+        # The page rounds a share to a whole percent and a stay to a tenth (JS toFixed: exact binary value, ties up).
+        # Published at DATA_DP decimals, every shown value must equal the full-precision value rounded once.
+        from decimal import Decimal, ROUND_HALF_UP
+        def shown(x, dp, mul=1):
+            return Decimal(x * mul).quantize(Decimal(1).scaleb(-dp), rounding=ROUND_HALF_UP)
+        latest = self.out['meta']['latestFy']
+        ds = build_data.classify(build_data.load_extract())
+        full = {(d['fy'], d['ccn']): d for d in ds if d['reason'] is None}
+        fys = self.out['meta']['trendFys']
+        checks = [('occ', 'occ', 0, 100), ('ma', 'ma_share', 0, 100), ('maAlos', 'ma_alos', 1, 1), ('ffsAlos', 'ffs_alos', 1, 1)]
+        bad = []
+        for h in self.out['hospitals']:
+            d = full[(latest, h['id'])]
+            bad += [(h['id'], k) for k, fk, dp, mul in checks if shown(h[k], dp, mul) != shown(d[fk], dp, mul)]
+            for fy, t in zip(fys, h['trend']):
+                if t:
+                    f = full[(fy, h['id'])]
+                    bad += [(h['id'], fy, i) for i, (fk, dp, mul) in enumerate((('ma_share', 0, 100), ('ma_alos', 1, 1), ('ffs_alos', 1, 1)))
+                            if shown(t[i], dp, mul) != shown(f[fk], dp, mul)]
+        self.assertEqual(bad, [])
+    def test_line_8_to_12_only_hospital_included(self):
+        self.assertIn('670025', {h['id'] for h in self.out['hospitals']})
     def test_committed_equals_fresh(self):
         with open(build_data.OUT_PATH, encoding='utf-8') as f:
             self.assertEqual(f.read(), build_data.dump(self.out))
@@ -48,7 +71,8 @@ class T(unittest.TestCase):
                          round(sept['staysPer1000']['ma']['ach'] / 1000 * sept['sampleMillions']['ma'] * 1e6))
     def test_assumption_quotes_median_occupancy_from_the_data(self):
         fill = next(a for a in self.out['content']['assumptions'] if a['key'] == 'fill')
-        med = statistics.median(h['occ'] for h in self.out['hospitals'])
+        # Occupancies flagged as implausible are not shown and stay out of the median.
+        med = statistics.median(h['occ'] for h in self.out['hospitals'] if not h['occFlag'])
         self.assertNotIn('{', fill['why'])
         self.assertIn(f'is {med * 100:.1f}%', fill['why'])
     def test_side_quotes_irf_use_from_medpac_json(self):
