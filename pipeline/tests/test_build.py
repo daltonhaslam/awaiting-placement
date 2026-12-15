@@ -26,26 +26,21 @@ class T(unittest.TestCase):
         self.assertAlmostEqual(h['ma'], m['ma'], delta=0.2)
         self.assertAlmostEqual(h['ffs'], m['ffs'], delta=0.2)
     def test_each_shown_value_is_rounded_once(self):
-        # The page rounds a share to a whole percent and a stay to a tenth (JS toFixed: exact binary value, ties up).
-        # Published at DATA_DP decimals, every shown value must equal the full-precision value rounded once.
+        # build() keeps full precision; dump() publishes DATA_DP decimals; the page rounds a share to a whole percent and a
+        # stay to a tenth (JS toFixed: exact binary value, ties up). Each shown value must be the full one rounded once.
         from decimal import Decimal, ROUND_HALF_UP
-        def shown(x, dp, mul=1):
+        SHOWN = [(0, 100), (1, 1), (1, 1)]  # trend triple: MA share, MA stay, traditional stay
+        def shown(x, dp, mul):
             return Decimal(x * mul).quantize(Decimal(1).scaleb(-dp), rounding=ROUND_HALF_UP)
-        latest = self.out['meta']['latestFy']
-        ds = build_data.classify(build_data.load_extract())
-        full = {(d['fy'], d['ccn']): d for d in ds if d['reason'] is None}
-        fys = self.out['meta']['trendFys']
-        checks = [('occ', 'occ', 0, 100), ('ma', 'ma_share', 0, 100), ('maAlos', 'ma_alos', 1, 1), ('ffsAlos', 'ffs_alos', 1, 1)]
-        bad = []
-        for h in self.out['hospitals']:
-            d = full[(latest, h['id'])]
-            bad += [(h['id'], k) for k, fk, dp, mul in checks if shown(h[k], dp, mul) != shown(d[fk], dp, mul)]
-            for fy, t in zip(fys, h['trend']):
-                if t:
-                    f = full[(fy, h['id'])]
-                    bad += [(h['id'], fy, i) for i, (fk, dp, mul) in enumerate((('ma_share', 0, 100), ('ma_alos', 1, 1), ('ffs_alos', 1, 1)))
-                            if shown(t[i], dp, mul) != shown(f[fk], dp, mul)]
-        self.assertEqual(bad, [])
+        def bad(full, pub, specs):
+            return [i for i, (dp, mul) in enumerate(specs) if shown(full[i], dp, mul) != shown(pub[i], dp, mul)]
+        fields = ['occ', 'ma', 'maAlos', 'ffsAlos']
+        found = []
+        for h, p in zip(self.out['hospitals'], build_data.published(self.out['hospitals'])):
+            found += [(h['id'], fields[i]) for i in bad([h[k] for k in fields], [p[k] for k in fields], [(0, 100)] + SHOWN)]
+            found += [(h['id'], fy, i) for fy, t, u in zip(self.out['meta']['trendFys'], h['trend'], p['trend']) if t
+                      for i in bad(t, u, SHOWN)]
+        self.assertEqual(found, [])
     def test_line_8_to_12_only_hospital_included(self):
         self.assertIn('670025', {h['id'] for h in self.out['hospitals']})
     def test_committed_equals_fresh(self):
