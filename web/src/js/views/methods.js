@@ -113,8 +113,8 @@ function costReportPart(D) {
     cc?.hcris && cc?.medpac ? [
       h('h3', null, 'Cross-check'),
       h('p', null, `Weighted by discharges, the included FY${fy} reports give an average MA stay of ${fmt2(cc.hcris.ma)} days `
-        + `and a traditional Medicare stay of ${fmt2(cc.hcris.ffs)} days. MedPAC's claims-based figures for FY${cc.medpac.fy} `
-        + `are ${fmt1(cc.medpac.ma)} and ${fmt1(cc.medpac.ffs)} days. The largest difference is ${fmt2(diff)} days. `,
+        + `and a traditional Medicare stay of ${fmt2(cc.hcris.ffs)} days. MedPAC's claims-based figures for IPPS hospitals in FY${cc.medpac.fy} `
+        + `are ${fmt1(cc.medpac.ma)} and ${fmt1(cc.medpac.ffs)} days (its all-hospital row also counts critical access hospitals, which this site leaves out). The largest difference is ${fmt2(diff)} days. `,
         medpacSrc ? h('span', { class: 'note-src' }, '(', sourceLinks(medpacSrc), ')') : null),
     ] : null,
     h('h3', null, 'What the cost-report figures can\'t show'),
@@ -230,7 +230,7 @@ function aboutPart(D) {
     dateline(D, 'methods__date'),
     h('p', null, 'Built by ', h('a', { href: SITE.linkedin }, SITE.byline), ', using Claude Code.'),
     h('p', null, 'The code and the data pipeline are public on ', h('a', { href: SITE.repo }, 'GitHub'),
-      '. Corrections are welcome there as issues.'),
+      '. To report a correction or ask a question, use the ', h('a', { href: SITE.feedback }, 'feedback form'), '.'),
     built ? h('p', null, `The cost-report data runs through report periods ending ${fmtDate(built)}.`) : null,
     h('p', null, 'The page loads everything it needs, fonts included, from this site. It sets no cookies and makes no third-party request. Page views are counted anonymously with Vercel Web Analytics: the count is served from this same site, uses no personal identifiers, and sends only the page path. Nothing you enter in the calculator is sent.'),
     h('p', null, `${DISCLAIMER} Code MIT-licensed. Federal source data is public domain.`));

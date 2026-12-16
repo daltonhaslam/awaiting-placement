@@ -20,7 +20,8 @@ export function cardNumbers(D) {
   if (!irf || !Number.isFinite(irf.ffsLos) || !Number.isFinite(irf.maLos)) throw new Error('OG card: inpatient rehab row missing from the data');
   const src = shortName(firstSrc(t41.src));
   if (!src) throw new Error('OG card: the inpatient rehab table has no source');
-  return { now: pad2(irf.ffsLos), you: pad2(irf.maLos), fy: t41.fy, src };
+  // now/you are the ticket numbers, rounded to whole days like the hero's; the caption gives the exact averages.
+  return { now: pad2(irf.ffsLos), you: pad2(irf.maLos), exact: [irf.ffsLos.toFixed(1), irf.maLos.toFixed(1)], fy: t41.fy, src };
 }
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -42,7 +43,7 @@ export function iconSvg(D, { square = false } = {}) {
 export const iconsStamp = (D) => createHash('sha256').update(iconSvg(D, { square: true }) + iconSvg(D)).digest('hex');
 
 export function cardHtml(D) {
-  const { now, you, fy, src } = cardNumbers(D);
+  const { now, you, exact, fy, src } = cardNumbers(D);
   const tokens = TOKENS;
   // At feed size (about 552 px wide, 46%) only the headline, the two numbers and the 26 px lines stay legible, so the
   // unit and the two coverage names are set at 26 px beside the numbers. LinkedIn shows the domain itself.
@@ -79,7 +80,7 @@ export function cardHtml(D) {
     <div class="unit">Days in hospital before rehab</div>
     <div class="plate led"><span class="lab">Now serving</span><span class="digits">${ledGlyphs(now)}</span><span class="sub">Traditional Medicare</span></div>
     <div class="plate tkt"><span class="lab">Your number</span><span class="num">${you}</span><span class="sub">Medicare Advantage</span></div>
-    <div class="cap">Averages before inpatient rehab, FY${fy}, ${esc(src)}</div>
+    <div class="cap">Averages ${exact[0]} vs ${exact[1]} days, FY${fy}, ${esc(src)}</div>
   </div>
 </div></body></html>`;
 }

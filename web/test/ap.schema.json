@@ -791,6 +791,38 @@
          ],
          "additionalProperties": false
         },
+        "ipps": {
+         "type": "object",
+         "properties": {
+          "maLos": {
+           "type": "number"
+          },
+          "ffsLos": {
+           "type": "number"
+          },
+          "diff": {
+           "type": "number"
+          },
+          "diffPct": {
+           "type": "number"
+          },
+          "adj": {
+           "type": "number"
+          },
+          "adjPct": {
+           "type": "number"
+          }
+         },
+         "required": [
+          "maLos",
+          "ffsLos",
+          "diff",
+          "diffPct",
+          "adj",
+          "adjPct"
+         ],
+         "additionalProperties": false
+        },
         "rows": {
          "type": "array",
          "items": {
@@ -839,6 +871,7 @@
         "fy",
         "src",
         "all",
+        "ipps",
         "rows"
        ],
        "additionalProperties": false

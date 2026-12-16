@@ -59,7 +59,7 @@ export function renderShare(D) {
 
   const alosHost = h('div', { class: 'chart' });
   const check = cc?.hcris && cc?.medpac
-    ? ` Hospitals' own cost reports land close to MedPAC's claims-based figures: ${fmt2(cc.hcris.ma)} vs ${fmt2(cc.hcris.ffs)} days against ${fmt1(cc.medpac.ma)} vs ${fmt1(cc.medpac.ffs)} in FY${cc.medpac.fy}.`
+    ? ` Hospitals' own cost reports land close to MedPAC's claims-based figures for IPPS hospitals: ${fmt2(cc.hcris.ma)} vs ${fmt2(cc.hcris.ffs)} days against ${fmt1(cc.medpac.ma)} vs ${fmt1(cc.medpac.ffs)} in FY${cc.medpac.fy}.`
     : '';
   const alosFig = figure({
     title: 'Average length of stay, by coverage (unadjusted)',

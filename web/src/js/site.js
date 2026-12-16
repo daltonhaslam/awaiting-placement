@@ -4,6 +4,9 @@ export const SITE = {
   repo: 'https://github.com/daltonhaslam/awaiting-placement',
   byline: 'Dalton Haslam, MD, MBA',
   linkedin: 'https://www.linkedin.com/in/dalton-haslam',
+  // Reader feedback goes to the shared feedback form (not GitHub issues), with Site and Page prefilled.
+  feedback: 'https://docs.google.com/forms/d/e/1FAIpQLSekdB41siZs44_4gLNBGD2OqalK2TGNk7o8Q0bHl20ggYBy_Q/viewform'
+    + `?entry.2047320042=${encodeURIComponent('Awaiting Placement')}&entry.1326474028=${encodeURIComponent('https://awaiting-placement.vercel.app/')}`,
 };
 
 // The not-affiliated line, in the footer and on the methods page.

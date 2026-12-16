@@ -1,6 +1,6 @@
 # Awaiting Placement
 
-> Awaiting Placement measures how much longer Medicare Advantage stays run than traditional Medicare stays in 2,563 US acute care hospitals, using each hospital's own FY2024 cost report, and what those days mean for beds. Figures are raw hospital-reported data, not adjusted for case mix. Data year: FY2024.
+> Awaiting Placement measures how much longer Medicare Advantage stays run than traditional Medicare stays in 2,564 US acute care hospitals, using each hospital's own FY2024 cost report, and what those days mean for beds. Figures are raw hospital-reported data, not adjusted for case mix. Data year: FY2024.
 
 How to cite: Awaiting Placement, Dalton Haslam, MD, MBA, https://awaiting-placement.vercel.app/, data FY2024
 

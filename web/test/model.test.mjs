@@ -161,3 +161,16 @@ test('the refill assumption in the content states the same ramp as FILL_LO and F
   const fill = real.content.assumptions.find((a) => a.key === 'fill');
   assert.ok(fill.why.includes(`from 0% at ${fmtPct(M.FILL_LO)} occupancy to 100% at ${fmtPct(M.FILL_HI)}`), fill.why);
 });
+
+test('a hospital calculator link round-trips the hospital values exactly (ap.json carries 6 decimals)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { loadData } = await import('../src/js/data.js');
+  const D = loadData(JSON.parse(readFileSync(new URL('../src/data/ap.json', import.meta.url), 'utf8')));
+  for (const x of D.hospitals) {
+    const inputs = { ...M.defaultInputs(D, D.presets[0]), ...M.inputsFromHospital(D, x) };
+    const back = M.decodeState(M.encodeState(inputs, x.id), D).inputs;
+    for (const k of ['beds', 'occ', 'dis', 'mcr', 'ma']) {
+      if (Number.isFinite(inputs[k])) assert.ok(Math.abs(back[k] - inputs[k]) < 1e-9, `${x.id} ${k}`);
+    }
+  }
+});

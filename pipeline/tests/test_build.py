@@ -40,9 +40,22 @@ class T(unittest.TestCase):
             found += [(h['id'], fields[i]) for i in bad([h[k] for k in fields], [p[k] for k in fields], [(0, 100)] + SHOWN)]
             found += [(h['id'], fy, i) for fy, t, u in zip(self.out['meta']['trendFys'], h['trend'], p['trend']) if t
                       for i in bad(t, u, SHOWN)]
+        pub = build_data.published(self.out)
+        for r, q in zip(self.out['national']['series'], pub['national']['series']):  # shares to a tenth of a percent
+            found += [(r['fy'], i) for i in bad([r['maShare'], r['maAlos'], r['ffsAlos']], [q['maShare'], q['maAlos'], q['ffsAlos']],
+                                                 [(1, 100), (1, 1), (1, 1)])]
+        cc, cq = self.out['meta']['crossCheck']['hcris'], pub['meta']['crossCheck']['hcris']  # Methods shows 2 decimals
+        found += [('crossCheck', i) for i in bad([cc['ma'], cc['ffs']], [cq['ma'], cq['ffs']], [(2, 1), (2, 1)])]
         self.assertEqual(found, [])
     def test_line_8_to_12_only_hospital_included(self):
         self.assertIn('670025', {h['id'] for h in self.out['hospitals']})
+    def test_blank_line_1_inclusions_are_reviewed(self):
+        # A blank line 1 counts as zero when lines 8 to 12 have days. That fits a hospital whose Medicare beds are all
+        # special-care units (670025, a heart hospital) but could also keep a report that left line 1 out by mistake,
+        # so each report the rule lets in is checked by hand and listed here.
+        let_in = {(d['fy'], d['ccn']) for d in build_data.classify(build_data.load_extract())
+                  if d['ffs_days_l1'] is None and d['reason'] is None}
+        self.assertEqual(let_in, {(fy, '670025') for fy in range(2019, 2025)})
     def test_committed_equals_fresh(self):
         with open(build_data.OUT_PATH, encoding='utf-8') as f:
             self.assertEqual(f.read(), build_data.dump(self.out))

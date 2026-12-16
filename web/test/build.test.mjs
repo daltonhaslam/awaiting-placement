@@ -258,10 +258,12 @@ test('the card shows the hero numbers, with their unit and coverage beside them'
   assert.ok(c.includes('Traditional Medicare') && c.includes('Medicare Advantage'));
   // The caption's year and source come from the hero's table, not from the card's text.
   const t41 = D.content.medpac.t41;
-  assert.ok(c.includes(`class="cap">Averages before inpatient rehab, FY${t41.fy}, MedPAC<`));
+  // Whole-day tickets ("07" vs "10") would imply a 3-day gap; the caption gives the exact averages (7.0 vs 9.9).
+  const irf = t41.rows.find((r) => r.dest === 'irf');
+  assert.ok(c.includes(`class="cap">Averages ${irf.ffsLos.toFixed(1)} vs ${irf.maLos.toFixed(1)} days, FY${t41.fy}, MedPAC<`));
   const other = structuredClone(D);
   other.content.medpac.t41 = { ...t41, fy: 2031, src: [{ label: 'Other Body, Some Report', url: 'https://x.org' }] };
-  assert.ok(cardHtml(other).includes('class="cap">Averages before inpatient rehab, FY2031, Other Body<'));
+  assert.ok(cardHtml(other).includes(`days, FY2031, Other Body<`));
   delete other.content.medpac.t41.src;
   assert.throws(() => cardNumbers(other), /no source/);
 });
