@@ -181,7 +181,8 @@ test('a hospital calculator link round-trips the hospital values exactly (ap.jso
 });
 
 test('asShown snaps shares to the tenth of a percent a box shows, and leaves counts alone', () => {
-  assert.equal(M.asShown('occ', 0.35498), 0.355);
-  assert.equal(M.asShown('ma', 0.641), 0.641); // a 3-decimal value from an older link is already as shown
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} vs ${b}`); // compared as the calculator does
+  near(M.asShown('occ', 0.35498), 0.355);
+  near(M.asShown('ma', 0.641), 0.641); // a 3-decimal value from an older link is already as shown
   assert.equal(M.asShown('beds', 178), 178);
 });
