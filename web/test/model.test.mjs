@@ -174,7 +174,8 @@ test('a hospital calculator link round-trips the hospital values exactly (ap.jso
     }
     // The boxes show shares to a tenth of a percent; retyping the shown value must give back the same input.
     for (const k of ['occ', 'mcr', 'ma']) {
-      assert.equal(Number((inputs[k] * 100).toFixed(1)) / 100, inputs[k], `${x.id} ${k} retyped`);
+      const shown = String(+(inputs[k] * 100).toFixed(1)); // numField's display of a percent
+      assert.equal(Number(shown) / 100, inputs[k], `${x.id} ${k} retyped`); // and its parse of the typed text
     }
   }
 });

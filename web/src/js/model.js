@@ -71,7 +71,7 @@ export function encodeState(inp, hospitalId = null) {
   const q = new URLSearchParams();
   for (const [k, name] of Object.entries(KEYS)) {
     const v = inp[name];
-    if (v != null && Number.isFinite(v)) q.set(k, String(+v.toFixed(6))); // the precision ap.json carries, so a hospital link round-trips exactly
+    if (v != null && Number.isFinite(v)) q.set(k, String(+v.toFixed(6))); // hospital shares arrive already snapped to the box's tenth of a percent; 6 decimals keeps every input exact
   }
   q.set('l', inp.lens); q.set('p', inp.pay);
   if (hospitalId) q.set('h', hospitalId);
