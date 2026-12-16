@@ -1,6 +1,6 @@
 import { h } from '../dom.js';
 import { ltchShare } from '../content.js';
-import { compute, curve, decodeState, encodeState, autoFill, clamp, inputsFromHospital, hasBasic, hasExcess, ownGapOk, lensFor, BASICS, FILL_LO, FILL_HI, DESTS, PA_DESTS } from '../model.js';
+import { compute, curve, decodeState, encodeState, autoFill, clamp, inputsFromHospital, asShown, hasBasic, hasExcess, ownGapOk, lensFor, BASICS, FILL_LO, FILL_HI, DESTS, PA_DESTS } from '../model.js';
 import { fmtBeds, fmtDays, fmtNum, fmtPct, fmtSigned, isNum, plural, shownGap } from '../format.js';
 import { section } from '../ui/ticket.js';
 import { nowServing, update } from '../ui/nowServing.js';
@@ -83,7 +83,8 @@ export function renderCalculator(D, { query } = {}) {
   const editedFromReport = () => {
     if (!hospital) return false;
     const report = inputsFromHospital(D, hospital);
-    return BASICS.some((k) => hasBasic(hospital, k) && Math.abs(report[k] - inputs[k]) > 1e-9);
+    // Compared as the boxes show them, so a link written before shares were snapped (3 decimals) still matches.
+    return BASICS.some((k) => hasBasic(hospital, k) && Math.abs(report[k] - asShown(k, inputs[k])) > 1e-9);
   };
   const matchedPreset = () => (hospital ? null
     : D.presets.find((p) => BASICS.every((k) => Math.abs(fit(k, p[k]) - inputs[k]) < 1e-9)) ?? null);

@@ -114,12 +114,14 @@ export const lensFor = (D, lens, x) => (lens === 'hospital' && !ownGapOk(x) ? D.
 // Shares are snapped to the tenth of a percent the calculator's boxes show (ap.json carries 6 decimals), so retyping
 // the shown value is not an edit.
 const SHARE_BASICS = new Set(['occ', 'mcr', 'ma']);
+// A basic at the precision its box shows: shares to a tenth of a percent, by the box's own parse of its text.
+export const asShown = (k, v) => (SHARE_BASICS.has(k) ? Number((v * 100).toFixed(1)) / 100 : v);
 export function inputsFromHospital(D, x, base = D.presets.find((p) => p.id === 'regional') ?? D.presets[0]) {
   const R = D.model.ranges;
   const out = {};
   for (const k of BASICS) {
     const raw = hasBasic(x, k) ? x[k] : base[k];
-    const v = SHARE_BASICS.has(k) ? Number((raw * 100).toFixed(1)) / 100 : raw; // the box's own parse of its text
+    const v = asShown(k, raw);
     out[k] = R[k] ? clamp(v, R[k][0], R[k][1]) : v;
   }
   out.hospitalGap = Number.isFinite(x.gap) ? x.gap : null;
