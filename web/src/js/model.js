@@ -111,11 +111,15 @@ export const lensFor = (D, lens, x) => (lens === 'hospital' && !ownGapOk(x) ? D.
 // The basic inputs a hospital sets in the calculator, plus its own gap: each its cost-report figure clamped to the
 // input's range, or the preset's value where it has none (a flagged occupancy counts as none). Callers apply
 // it over their own inputs; `base` defaults to the Regional preset, the calculator's starting point.
+// Shares are snapped to the tenth of a percent the calculator's boxes show (ap.json carries 6 decimals), so retyping
+// the shown value is not an edit.
+const SHARE_BASICS = new Set(['occ', 'mcr', 'ma']);
 export function inputsFromHospital(D, x, base = D.presets.find((p) => p.id === 'regional') ?? D.presets[0]) {
   const R = D.model.ranges;
   const out = {};
   for (const k of BASICS) {
-    const v = hasBasic(x, k) ? x[k] : base[k];
+    const raw = hasBasic(x, k) ? x[k] : base[k];
+    const v = SHARE_BASICS.has(k) ? Number((raw * 100).toFixed(1)) / 100 : raw; // the box's own parse of its text
     out[k] = R[k] ? clamp(v, R[k][0], R[k][1]) : v;
   }
   out.hospitalGap = Number.isFinite(x.gap) ? x.gap : null;

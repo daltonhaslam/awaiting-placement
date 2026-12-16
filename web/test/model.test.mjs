@@ -172,5 +172,9 @@ test('a hospital calculator link round-trips the hospital values exactly (ap.jso
     for (const k of ['beds', 'occ', 'dis', 'mcr', 'ma']) {
       if (Number.isFinite(inputs[k])) assert.ok(Math.abs(back[k] - inputs[k]) < 1e-9, `${x.id} ${k}`);
     }
+    // The boxes show shares to a tenth of a percent; retyping the shown value must give back the same input.
+    for (const k of ['occ', 'mcr', 'ma']) {
+      assert.equal(Number((inputs[k] * 100).toFixed(1)) / 100, inputs[k], `${x.id} ${k} retyped`);
+    }
   }
 });

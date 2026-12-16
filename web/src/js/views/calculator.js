@@ -80,7 +80,11 @@ export function renderCalculator(D, { query } = {}) {
   let { inp: inputs, x: hospital } = fromQuery(query);
   const encoded = () => encodeState(inputs, hospital?.id);
   // The reader has changed a basic the chosen hospital's cost report supplied.
-  const editedFromReport = () => !!hospital && BASICS.some((k) => hasBasic(hospital, k) && Math.abs(fit(k, hospital[k]) - inputs[k]) > 1e-9);
+  const editedFromReport = () => {
+    if (!hospital) return false;
+    const report = inputsFromHospital(D, hospital);
+    return BASICS.some((k) => hasBasic(hospital, k) && Math.abs(report[k] - inputs[k]) > 1e-9);
+  };
   const matchedPreset = () => (hospital ? null
     : D.presets.find((p) => BASICS.every((k) => Math.abs(fit(k, p[k]) - inputs[k]) < 1e-9)) ?? null);
 
