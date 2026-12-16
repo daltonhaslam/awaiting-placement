@@ -263,7 +263,7 @@ test('the card shows the hero numbers, with their unit and coverage beside them'
   assert.ok(c.includes(`class="cap">Averages ${irf.ffsLos.toFixed(1)} vs ${irf.maLos.toFixed(1)} days, FY${t41.fy}, MedPAC<`));
   const other = structuredClone(D);
   other.content.medpac.t41 = { ...t41, fy: 2031, src: [{ label: 'Other Body, Some Report', url: 'https://x.org' }] };
-  assert.ok(cardHtml(other).includes(`days, FY2031, Other Body<`));
+  assert.ok(cardHtml(other).includes('days, FY2031, Other Body<'));
   delete other.content.medpac.t41.src;
   assert.throws(() => cardNumbers(other), /no source/);
 });

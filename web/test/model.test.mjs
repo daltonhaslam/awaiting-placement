@@ -1,6 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as M from '../src/js/model.js';
+import { loadData } from '../src/js/data.js';
+import { fmtPct } from '../src/js/format.js';
+
+const real = JSON.parse(readFileSync(new URL('../src/data/ap.json', import.meta.url), 'utf8'));
 
 const lenses = {
   placement: { home: 0, hha: 0.2, snf: 1.2, irf: 2.1 },
@@ -154,18 +159,13 @@ test('inputsFromHospital: a flagged occupancy and missing figures fall back to t
   assert.equal(M.hasBasic({ beds: 5 }, 'beds'), true);
 });
 
-test('the refill assumption in the content states the same ramp as FILL_LO and FILL_HI', async () => {
-  const { readFileSync } = await import('node:fs');
-  const { fmtPct } = await import('../src/js/format.js');
-  const real = JSON.parse(readFileSync(new URL('../src/data/ap.json', import.meta.url), 'utf8'));
+test('the refill assumption in the content states the same ramp as FILL_LO and FILL_HI', () => {
   const fill = real.content.assumptions.find((a) => a.key === 'fill');
   assert.ok(fill.why.includes(`from 0% at ${fmtPct(M.FILL_LO)} occupancy to 100% at ${fmtPct(M.FILL_HI)}`), fill.why);
 });
 
-test('a hospital calculator link round-trips the hospital values exactly (ap.json carries 6 decimals)', async () => {
-  const { readFileSync } = await import('node:fs');
-  const { loadData } = await import('../src/js/data.js');
-  const D = loadData(JSON.parse(readFileSync(new URL('../src/data/ap.json', import.meta.url), 'utf8')));
+test('a hospital calculator link round-trips the hospital values exactly (ap.json carries 6 decimals)', () => {
+  const D = loadData(structuredClone(real));
   for (const x of D.hospitals) {
     const inputs = { ...M.defaultInputs(D, D.presets[0]), ...M.inputsFromHospital(D, x) };
     const back = M.decodeState(M.encodeState(inputs, x.id), D).inputs;

@@ -1,7 +1,7 @@
 // The social preview card: its HTML (pure, so a test can hash it) and its published, versioned URL.
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { pad2, ledGlyphs } from './src/js/format.js';
+import { pad2, ledGlyphs, fmt1 } from './src/js/format.js';
 import { SITE, FONTS_HREF } from './src/js/site.js';
 import { firstSrc, shortName } from './src/js/ui/source.js';
 
@@ -21,7 +21,7 @@ export function cardNumbers(D) {
   const src = shortName(firstSrc(t41.src));
   if (!src) throw new Error('OG card: the inpatient rehab table has no source');
   // now/you are the ticket numbers, rounded to whole days like the hero's; the caption gives the exact averages.
-  return { now: pad2(irf.ffsLos), you: pad2(irf.maLos), exact: [irf.ffsLos.toFixed(1), irf.maLos.toFixed(1)], fy: t41.fy, src };
+  return { now: pad2(irf.ffsLos), you: pad2(irf.maLos), exact: [fmt1(irf.ffsLos), fmt1(irf.maLos)], fy: t41.fy, src };
 }
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
