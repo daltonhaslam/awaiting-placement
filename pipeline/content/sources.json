@@ -25,6 +25,12 @@
   "verified": true
  },
  {
+  "label": "MedPAC, Report to the Congress, March 2026, Ch. 7 (skilled nursing facility services)",
+  "url": "https://www.medpac.gov/wp-content/uploads/2026/03/Mar26_Ch7_MedPAC_Report_To_Congress_SEC.pdf",
+  "type": "gov",
+  "verified": true
+ },
+ {
   "label": "KFF, Medicare Advantage in 2026: Enrollment Update and Key Trends",
   "url": "https://www.kff.org/medicare/medicare-advantage-in-2026-enrollment-update-and-key-trends/",
   "type": "nonprofit",
@@ -62,6 +68,13 @@
   "type": "gov",
   "verified": true,
   "via": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-01/title-42.xml?part=422&section=422.101"
+ },
+ {
+  "label": "eCFR, 42 CFR 512.580, TEAM Medicare program waivers",
+  "url": "https://www.ecfr.gov/current/title-42/section-512.580",
+  "type": "gov",
+  "verified": true,
+  "via": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-01/title-42.xml?part=512&section=512.580"
  },
  {
   "label": "Federal Register, CMS-4201-F, Contract Year 2024 Policy and Technical Changes (88 FR 22120)",

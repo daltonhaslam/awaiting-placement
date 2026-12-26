@@ -126,8 +126,8 @@
  {
   "key": "mix",
   "label": "Where MA patients go after discharge",
-  "value": "Home {mixHome}%, home health {mixHha}%, skilled nursing {mixSnf}%, inpatient rehabilitation {mixIrf}%",
-  "why": "From MedPAC's {pacYear} data: {mixHome}, {mixHha} and {mixSnf} percent for home, home health and skilled nursing, and {mixIrf} percent for inpatient rehabilitation ({mixIrfFfs} percent in traditional Medicare). MedPAC shows long-term care hospitals separately, at under 1 percent of MA discharges, and the model leaves them out.",
+  "value": "No post-acute care (counted as home) {mixHome}%, home health {mixHha}%, skilled nursing {mixSnf}%, inpatient rehabilitation {mixIrf}%",
+  "why": "From MedPAC's {pacYear} data: {mixHome} percent used no post-acute care within 30 days, which the model counts as going home; {mixHha} percent used home health first, {mixSnf} percent skilled nursing and {mixIrf} percent inpatient rehabilitation ({mixIrfFfs} percent in traditional Medicare). MedPAC shows long-term care hospitals separately, at under 1 percent of MA discharges, and the model leaves them out.",
   "src": [
    {
     "label": "MedPAC, post-acute care use in traditional Medicare and MA, staff slides, Sept. 4, 2026 (preliminary)",

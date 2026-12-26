@@ -55,7 +55,7 @@
  {
   "date": "2026-01-01",
   "title": "CMS-0057-F shorter standard deadline begins",
-  "body": "For items and services subject to prior authorization, impacted payers, including MA plans, must now send standard decisions within seven calendar days instead of 14. The 72-hour deadline for expedited requests already applied. MA plans may extend a standard decision by up to 14 calendar days in some cases, such as when the enrollee asks for it.",
+  "body": "For items and services subject to prior authorization, impacted payers, including MA plans, must now send standard decisions within seven calendar days instead of 14. The 72-hour deadline for expedited requests already applied. MA plans may extend either deadline by up to 14 calendar days in some cases, such as when the enrollee asks for it.",
   "src": [
    {
     "label": "CMS, Interoperability and Prior Authorization Final Rule (CMS-0057-F) fact sheet",

@@ -29,8 +29,16 @@ function deadlineLine(D, now) {
     item.src ? h('span', { class: 'path__src' }, sourceLinks(item.src)) : null);
 }
 
+// The sources for the three-midnight rule and its waivers, from the site's source list, under short names.
+const WAIVER_SRC = [[/March 2026, Ch\. 7/, 'MedPAC'], [/42 CFR 422\.101/, '42 CFR 422.101'], [/42 CFR 512\.580/, '42 CFR 512.580']];
+const waiverSources = (D) => WAIVER_SRC.flatMap(([re, label]) => {
+  const x = (D.content?.sources ?? []).find((s) => re.test(s.label));
+  return x ? [{ ...x, label }] : [];
+});
+
 // `now` is the reader's current date (injectable for tests): the rule is "Since" once it is in force.
 export function renderPathway(D, now = new Date()) {
+  const waiverSrc = waiverSources(D);
   return section({ no: 1, title: 'The last step before leaving', id: 'wait' },
     h('p', null, 'A patient is ', h('em', null, 'awaiting placement'), ' when they are medically ready to leave the hospital '
       + 'but cannot safely go home. They need a bed somewhere that can keep caring for them: a skilled nursing facility, '
@@ -40,9 +48,10 @@ export function renderPathway(D, now = new Date()) {
       + 'Medicare Advantage (MA) plans can limit which facilities are in network, and they can require their approval, '
       + 'called prior authorization, before a patient moves to a facility. If the plan denies the request, the hospital can '
       + 'ask for a peer-to-peer review with the plan\'s physician, appeal, or look for a different level of care. '
-      + 'Traditional Medicare does not require prior authorization for these stays. It pays for a skilled nursing stay only '
-      + 'after three inpatient midnights, and observation days do not count, though most MA plans and many accountable care '
-      + 'organizations waive that rule. Some patients no longer need skilled care at all and wait for a custodial placement '
+      + 'Traditional Medicare does not require prior authorization for these stays. It generally pays for a skilled nursing stay '
+      + 'only after three inpatient midnights, and observation days do not count. MA plans may waive that rule, many accountable '
+      + 'care organizations have approval to waive it, and Medicare\'s TEAM model waives it for some surgical patients',
+      waiverSrc.length ? [' (', sourceLinks(waiverSrc), ')'] : null, '. Some patients no longer need skilled care at all and wait for a custodial placement '
       + 'that neither program pays for.'),
     h('ol', { class: 'path', 'aria-label': 'Steps from medically ready to leaving the hospital' },
       STEPS.map((st, i) => h('li', { class: st.ma ? 'path__step path__step--ma' : 'path__step' },

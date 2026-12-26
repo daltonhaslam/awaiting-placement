@@ -171,7 +171,7 @@ function calculatorPart(D) {
         + 'It keeps only the extra days associated with going to post-acute care, and it is the default.'),
       h('li', null, 'This hospital\'s own gap, offered once a hospital is chosen, scales the adjusted column so that its average across the mix '
         + 'equals the hospital\'s cost-report gap. A gap of zero or less counts as no extra days.'),
-      h('li', null, `The mix is MedPAC's for ${sept?.year ?? 'its sample year'}.${mixNote} `, sept?.src ? h('span', { class: 'note-src' }, '(', sourceLinks(sept.src), ')') : null)),
+      h('li', null, `The mix is MedPAC's for ${sept?.year ?? 'its sample year'}. "Home" here is MedPAC's share with no post-acute care within 30 days.${mixNote} `, sept?.src ? h('span', { class: 'note-src' }, '(', sourceLinks(sept.src), ')') : null)),
 
     h('h3', null, 'Formulas'),
     h('p', null, 'In these formulas, ', v('d'), ' is a destination, ', v('mix[d]'), ' the share of MA patients who go there and ', v('e[d]'),

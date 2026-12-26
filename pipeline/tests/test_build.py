@@ -111,8 +111,8 @@ class T(unittest.TestCase):
     def test_assumption_values_are_filled_from_the_model_and_medpac_json(self):
         a = {x['key']: x for x in self.out['content']['assumptions']}
         self.assertEqual([a[k]['value'] for k in ('t0', 't1', 'cvar', 'rate', 'cm')], ['2.5 days', '1.0 day', '$800', '$2,500', '$4,500'])
-        self.assertEqual(a['mix']['value'], 'Home 65%, home health 17%, skilled nursing 15%, inpatient rehabilitation 3%')
-        self.assertIn("From MedPAC's 2023 data: 65, 17 and 15 percent", a['mix']['why'])
+        self.assertEqual(a['mix']['value'], 'No post-acute care (counted as home) 65%, home health 17%, skilled nursing 15%, inpatient rehabilitation 3%')
+        self.assertIn("From MedPAC's 2023 data: 65 percent used no post-acute care within 30 days", a['mix']['why'])
         self.assertIn('(5 percent in traditional Medicare)', a['mix']['why'])
         for x in a.values():
             self.assertNotIn('{', x['value'] + x['why'], x['key'])
