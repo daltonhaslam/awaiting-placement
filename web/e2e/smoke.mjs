@@ -279,6 +279,7 @@ for (const motion of ['no-preference', 'reduce']) {
       await until(b.page, 'the story page without the list', () => !document.documentElement.hasAttribute('data-boot'));
       if (editFirst) { await b.page.fill(beds, '500'); await b.page.evaluate((u) => { location.hash = new URL(u).hash; }, link); }
       await until(b.page, 'the calculator to lock', locked);
+      check(await b.page.evaluate(() => [...document.querySelectorAll('.calc, .calc ~ *')].every((e) => e.inert && Number(getComputedStyle(e).opacity) < 0.5)), 'everything from the calculator down is locked and dimmed');
       check(/^Loading this hospital/.test(await status(b.page)) && (await b.page.inputValue('.calc__link')).includes(`h=${hospital.id}`), 'locked calculator says what it waits for and keeps the link');
       return b;
     };
