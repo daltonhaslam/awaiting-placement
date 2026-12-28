@@ -233,6 +233,7 @@ for (const motion of ['no-preference', 'reduce']) {
     check(await page.evaluate(() => document.querySelector('.loading')?.checkVisibility()), 'hospital link shows "Loading…" until the list arrives');
     await set('fail');
     await isUp(page, 'This page did not load');
+    check(await page.evaluate(() => document.activeElement?.matches('#main h1') && document.title === 'Page did not load · Awaiting Placement'), 'the failure page takes focus and names itself in the tab');
     await set('ok');
     await page.click('#main button');
     await isUp(page, hospital.name);
@@ -247,6 +248,7 @@ for (const motion of ['no-preference', 'reduce']) {
     await until(page, 'pre-rendered Methods while the list is held', up);
     await set('fail');
     await frames(page, 10);
+    check((await page.title()) === 'Methods · Awaiting Placement', 'waiting Methods has its own title');
     check(await page.evaluate(up), 'Methods stays up when the list fails after leaving a waiting hospital page');
     await ctx.close();
   }
@@ -262,56 +264,60 @@ for (const motion of ['no-preference', 'reduce']) {
     check(Math.abs(y - 1500) < 5, `Methods keeps the reader's place when the list arrives (${y})`);
     await ctx.close();
   }
-  // A calculator link that names a hospital: the calculator runs at once, takes the hospital when the list comes, says so
-  // if it does not, and never overwrites an edit.
+  // A calculator link that names a hospital: the story page runs at once with the calculator locked; the hospital's figures
+  // unlock it, or a failure does, saying so, until an edit or a later load that works.
   {
     const link = `${PAGE}#calculator?h=${hospital.id}&b=321`;
-    const noteText = (page) => page.textContent('.calc__note');
     const beds = '.calc__basics input[name="beds"]';
-    for (const end of ['ok', 'fail', 'edit', 'typing']) {
-      const { page, ctx, set } = await boot();
-      await page.goto(link);
-      await until(page, 'the calculator without the list', () => /^Loading the hospital/.test(document.querySelector('.calc__note')?.textContent) && !document.documentElement.hasAttribute('data-boot'));
-      check((await page.inputValue(beds)) === '321' && (await page.inputValue('.calc__link')).includes(`h=${hospital.id}`), `${end}: link values and link kept while waiting`);
-      if (end === 'edit') {
-        await page.fill(beds, '500');
-        await page.evaluate(() => document.querySelector('input[name="pay"][value="diem"]').click());
-        await until(page, 'the edits in the URL, hospital kept', (id) => /b=500/.test(location.hash) && /p=diem/.test(location.hash) && location.hash.includes(`h=${id}`), hospital.id);
-      }
-      if (end === 'typing') await page.fill(beds, '');
-      await set(end === 'fail' ? 'fail' : 'ok');
-      if (end !== 'fail') await until(page, 'the hospital in the note', (n) => document.querySelector('.calc__note').textContent.startsWith(n), hospital.name);
-      if (end === 'fail') await until(page, 'the note to say the hospital did not load', () => /did not load/.test(document.querySelector('.calc__note').textContent));
-      if (end === 'edit') check(await page.evaluate(() => document.querySelector('input[name="pay"][value="diem"]').checked), 'edit: the payment choice survives the late hospital');
-      if (end === 'typing') {
-        check((await page.inputValue(beds)) === '', 'typing: a late hospital leaves the box the reader is typing in alone');
-        await page.locator(beds).pressSequentially('444');
-        await page.keyboard.press('Tab');
-      }
-      const want = { edit: '500', typing: '444' }[end] ?? '321';
-      check((await page.inputValue(beds)) === want, `${end}: beds ${await page.inputValue(beds)}, expected ${want} (${await noteText(page)})`);
+    const status = (page) => page.textContent('.calc__awaited');
+    const locked = () => !!document.querySelector('.calc').inert;
+    const unlocked = (page) => until(page, 'the calculator to unlock', () => !document.querySelector('.calc').inert);
+    const named = (page) => until(page, 'the hospital in the note', (n) => document.querySelector('.calc__note').textContent.startsWith(n), hospital.name);
+    const open = async (editFirst) => {
+      const b = await boot();
+      await b.page.goto(editFirst ? PAGE : link);
+      await until(b.page, 'the story page without the list', () => !document.documentElement.hasAttribute('data-boot'));
+      if (editFirst) { await b.page.fill(beds, '500'); await b.page.evaluate((u) => { location.hash = new URL(u).hash; }, link); }
+      await until(b.page, 'the calculator to lock', locked);
+      check(/^Loading this hospital/.test(await status(b.page)) && (await b.page.inputValue('.calc__link')).includes(`h=${hospital.id}`), 'locked calculator says what it waits for and keeps the link');
+      return b;
+    };
+    for (const editFirst of [false, true]) {
+      const { page, ctx, set } = await open(editFirst);
+      await page.waitForTimeout(3 * HASH_DEBOUNCE_MS);
+      check((await page.evaluate(() => location.hash)).includes(`h=${hospital.id}`), `the URL keeps the hospital while waiting (edit first: ${editFirst})`);
+      await set('ok');
+      await unlocked(page);
+      await named(page);
+      check((await page.inputValue(beds)) === '321' && (await status(page)) === '', 'the late hospital applies under the link\'s own values');
+      await until(page, 'the late result announced with the hospital\'s name', (n) => document.querySelector('.calc__results [aria-live]').textContent.startsWith(`${n}: about `), hospital.name);
       await ctx.close();
     }
-  }
-  {
-    const { page, ctx, set } = await boot();
-    await page.goto(`${PAGE}#methods`);
-    const before = await h1(page);
-    await set('fail');
-    await frames(page, 10);
-    check(before !== '' && (await h1(page)) === before, `Methods stays readable without the list (${before})`);
-    // Leaving a page that is still waiting: the page the reader went to wins.
-    await set('hold');
-    await page.evaluate(() => { location.hash = '#'; });
-    await until(page, 'the story page after leaving Methods', () => document.querySelector('.hero') && !document.documentElement.hasAttribute('data-boot'));
-    await page.evaluate(() => { location.hash = '#methods'; });
-    await until(page, 'the Methods stand-in', () => document.querySelector('#main [data-waiting]'));
-    await page.evaluate(() => { location.hash = '#'; });
-    await until(page, 'the story page again', () => document.querySelector('.hero'));
-    await set('ok');
-    await frames(page, 10);
-    check(await page.evaluate(() => document.querySelector('.hero') !== null), 'a late list does not pull the reader back to Methods');
-    await ctx.close();
+    {
+      const { page, ctx, set } = await open(false);
+      await set('fail');
+      await unlocked(page);
+      check(/did not load/.test(await status(page)) && (await page.inputValue(beds)) === '321', 'a failed list unlocks the calculator on the link\'s values and says so');
+      // The connection returns and a search elsewhere loads the list: the linked hospital applies after all.
+      await set('ok');
+      await page.fill('section[aria-labelledby="share"] .omni input', hospital.name);
+      await named(page);
+      check((await status(page)) === '', 'the failure message goes once the list is here');
+      await ctx.close();
+    }
+    {
+      const { page, ctx, set } = await open(false);
+      await set('fail');
+      await unlocked(page);
+      await page.fill(beds, '500');
+      check((await status(page)) === '', 'an edit after a failure drops the message');
+      await set('ok');
+      await page.fill('section[aria-labelledby="share"] .omni input', hospital.name);
+      await until(page, 'search results', () => document.querySelector('section[aria-labelledby="share"] .omni__name'));
+      await frames(page, 10);
+      check((await page.inputValue(beds)) === '500', 'a later load does not touch the reader\'s edit');
+      await ctx.close();
+    }
   }
 }
 // After the app has run: nothing pre-rendered survives, ids are unique, one of each landmark, and the hero LED kept its

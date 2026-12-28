@@ -78,15 +78,20 @@ function waitForHospitals(r) {
     if (r.section) document.getElementById(r.section)?.scrollIntoView();
     else if (waiting) window.scrollTo(0, 0); // the reader moved on from another waiting page
   }
+  document.title = `${r.view === 'methods' ? titleFor(r) : 'Loading'} · ${SITE.name}`;
   const mine = { r, y: window.scrollY };
   waiting = mine;
   fetchHospitals(D).then(() => { if (waiting === mine) show(r); }, () => {
     if (waiting !== mine) return;
     if (current === null && r.view === 'methods') return; // the pre-rendered Methods page is complete: leave it up
     // A reload, not another fetch: a newer deploy has replaced the file this page names.
-    standIn(h('h1', null, 'This page did not load'),
-      h('p', { role: 'status' }, 'The hospital list could not be downloaded. Check your connection and try again.'),
+    const h1 = h('h1', { tabindex: '-1' }, 'This page did not load');
+    standIn(h1,
+      h('p', null, 'The hospital list could not be downloaded. Check your connection and try again.'),
       h('p', null, h('button', { type: 'button', class: 'seg__btn', onclick: () => window.location.reload() }, 'Try again')));
+    document.title = `Page did not load · ${SITE.name}`;
+    h1.focus({ preventScroll: true }); // as show() does: a keyboard or screen-reader user lands on what happened
+    window.scrollTo(0, 0);
   });
 }
 // Pre-rendered: the build puts the story page and Methods in <main> (see prerender.mjs), and the head script's data-boot

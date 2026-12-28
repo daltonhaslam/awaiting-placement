@@ -461,8 +461,11 @@ fieldset.seg > legend { padding: 0; }
 .calc__controls { min-width: 0; padding: var(--sp-5); background: var(--surface); border: 1px solid var(--rule-wall); border-radius: var(--radius); }
 .calc__controls > .ctl__group + .ctl__group { margin-top: var(--sp-5); padding-top: var(--sp-5); border-top: 1px solid var(--rule); }
 .calc__presets { margin-bottom: var(--sp-4); }
+.calc__awaited { margin: var(--sp-5) 0 0; font-weight: 600; }
 .calc__note { margin: var(--sp-3) 0 0; font-size: var(--fs-sm); line-height: 1.5; color: var(--ink-2); }
 .calc__note strong { color: var(--ink); }
+/* Locked while a linked hospital loads: the figures under it are not that hospital's yet. */
+#calculator [inert] { opacity: .3; }
 
 .calc__share { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-3) var(--sp-4); }
 /* The MA-share slider is the primary control: a larger thumb and a 44 px tall hit area (the negative margins keep the layout). */

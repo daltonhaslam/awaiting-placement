@@ -8,7 +8,7 @@ import { figure } from '../ui/figure.js';
 import { tableAlt } from '../ui/tableAlt.js';
 import { typedSources, assumptionList, keepIds } from '../ui/source.js';
 import { hospitalBox } from '../ui/omnibox.js';
-import { fetchHospitals } from '../data.js';
+import { fetchHospitals, whenHospitals } from '../data.js';
 import { DEST_LABEL } from '../ui/sign.js';
 import { link, parseHash } from '../router.js';
 import { bedBoard, boardCounts } from '../charts/bedBoard.js';
@@ -78,27 +78,21 @@ export function renderCalculator(D, { query } = {}) {
     return { inp, x };
   }
   let { inp: inputs, x: hospital } = fromQuery(query);
-  // A link names a hospital before the hospital list has loaded: { q: its query, start: the state it gave, failed }. The
-  // calculator runs on the link's other values meanwhile, and the note says so. What the reader changes in that time joins
-  // the link (encoded), so it wins over the hospital's own figures when the list comes.
+  // A link that names a hospital, opened before the hospital list has loaded: { q: its query, failed }. The calculator is
+  // locked until the list comes, so nothing the reader does can conflict with the late figures. If the list fails, it
+  // unlocks on the link's other values and says so, until the reader changes something or a later load succeeds.
   let awaited = null;
   function awaitHospital(q) {
     awaited = null;
-    if (D.hospitals || !decodeState(q, D).hospitalId) return;
-    const mine = { q, start: encodeState(inputs), failed: false };
-    awaited = mine;
-    fetchHospitals(D).then(() => { if (awaited === mine && !gone) restore(encoded()); },
-      () => { if (awaited === mine && !gone) { mine.failed = true; paint(); } });
-  }
-  const encoded = () => {
-    if (!awaited) return encodeState(inputs, hospital?.id);
-    const [link, was, now] = [awaited.q, awaited.start, encodeState(inputs)].map((x) => new URLSearchParams(x));
-    for (const k of new Set([...was.keys(), ...now.keys()])) {
-      if (was.get(k) === now.get(k)) continue;
-      if (now.has(k)) link.set(k, now.get(k)); else link.delete(k);
+    if (!D.hospitals && decodeState(q, D).hospitalId) {
+      const mine = { q, failed: false };
+      const live = () => awaited === mine && !gone;
+      awaited = mine;
+      whenHospitals(D).then(() => { if (live()) restore(q, { late: true }); });
+      fetchHospitals(D).catch(() => { if (live()) { mine.failed = true; showAwaited(); } });
     }
-    return link.toString();
-  };
+  }
+  const encoded = () => encodeState(inputs, hospital?.id);
   // The reader has changed a basic the chosen hospital's cost report supplied.
   const editedFromReport = () => {
     if (!hospital) return false;
@@ -146,9 +140,7 @@ export function renderCalculator(D, { query } = {}) {
       }
       input.value = shown(inputs[key]);
     });
-    // The reader is partway through typing here (the box is empty or not yet a value the calculator took).
-    const typing = () => document.activeElement === input && input.value !== shown(inputs[key]);
-    controls.push({ input, show, typing });
+    controls.push({ input, show });
     return h('div', { class: 'fld' },
       h('label', { class: hideLabel ? 'visually-hidden' : 'fld__label', for: input.id }, label),
       h('span', { class: 'fld__box' },
@@ -188,7 +180,6 @@ export function renderCalculator(D, { query } = {}) {
 
   function usePreset(p) {
     hospital = null;
-    awaited = null;
     for (const k of BASICS) inputs[k] = fit(k, p[k]);
     inputs.hospitalGap = null;
     inputs.lens = lensFor(D, inputs.lens, hospital);
@@ -196,7 +187,6 @@ export function renderCalculator(D, { query } = {}) {
   }
   function useHospital(x) {
     hospital = x;
-    awaited = null;
     Object.assign(inputs, inputsFromHospital(D, x));
     inputs.lens = lensFor(D, inputs.lens, x);
     changed(null);
@@ -354,6 +344,40 @@ export function renderCalculator(D, { query } = {}) {
   });
 
   // ---------- layout ----------
+  const awaitedNote = h('p', { class: 'calc__awaited', role: 'status', hidden: true });
+  const calcBox = h('div', { class: 'calc' },
+    h('div', { class: 'calc__controls' },
+      h('div', { class: 'ctl__group' },
+        h('p', { class: 'ctl__head', id: fieldId('start') }, 'Start from'),
+        h('div', { class: 'seg__row calc__presets', role: 'group', 'aria-labelledby': fieldId('start') }, presetBtns),
+        picker, note),
+      h('div', { class: 'ctl__group' },
+        h('label', { class: 'ctl__head', for: range.id }, 'Share of Medicare patients in MA plans'),
+        h('div', { class: 'calc__share' },
+          h('div', { class: 'calc__track' }, range, tick),
+          numField('maPct', 'Share of Medicare patients in MA plans, percent', { key: 'ma', pct: true, unit: '%', step: 0.1, hideLabel: true })),
+        echo),
+      h('div', { class: 'ctl__group' },
+        h('p', { class: 'ctl__head' }, 'Hospital basics'),
+        h('div', { class: 'calc__basics' },
+          numField('beds', 'Beds', { unit: 'beds' }),
+          numField('occ', 'Occupancy', { pct: true, unit: '%', step: 0.1 }),
+          numField('dis', 'Discharges a year, all payers', { step: 10 }),
+          numField('mcr', 'Medicare share of discharges', { pct: true, unit: '%', step: 0.1 })),
+        h('p', { class: 'fld__hint-line' }, 'Cost reports count available beds, which can exceed staffed beds. Enter your staffed count if you know it.'),
+        warn),
+      h('div', { class: 'ctl__group' }, lens.fs, lensNote),
+      h('div', { class: 'ctl__group' },
+        h('p', { class: 'ctl__head' }, 'Faster authorization'),
+        h('p', { class: 'calc__lead' }, 'Plan decisions take'),
+        h('div', { class: 'calc__faster' },
+          numField('t0', [h('span', { class: 'visually-hidden' }, 'Plan decision time, '), 'Now (survey average)'], { step: 0.5, unit: 'days', dp: 1 }),
+          h('span', { class: 'calc__arrow', 'aria-hidden': 'true' }, '→'),
+          numField('t1', [h('span', { class: 'visually-hidden' }, 'Plan decision time, '), 'With faster decisions'], { step: 0.5, unit: 'days', dp: 1 })),
+        fasterNote),
+      h('div', { class: 'ctl__group calc__share-row' },
+        copyBtn, linkInput, copied)),
+    h('div', { class: 'calc__results' }, led, sub, cap, board, ledger, live));
   // The header's "Now serving 10. Please proceed." line; the top-bar counter (ui/queue.js) shows it on arrival.
   const root = section({ no: 4, title: 'The waiting room calculator', id: 'calculator', band: true, aside: calledNotice(D) },
     h('p', { class: 'calc__intro' }, 'Start from a typical hospital or look one up by name, then move the share of Medicare '
@@ -361,43 +385,20 @@ export function renderCalculator(D, { query } = {}) {
       + 'MedPAC measured for each discharge destination. It shows the result as beds held on an average day.'),
     h('p', { class: 'calc__intro calc__intro--quiet' }, 'Every result is an estimate built from national averages and the '
       + 'inputs shown. The gaps are associations: they do not show what causes the longer stays.'),
-    h('div', { class: 'calc' },
-      h('div', { class: 'calc__controls' },
-        h('div', { class: 'ctl__group' },
-          h('p', { class: 'ctl__head', id: fieldId('start') }, 'Start from'),
-          h('div', { class: 'seg__row calc__presets', role: 'group', 'aria-labelledby': fieldId('start') }, presetBtns),
-          picker, note),
-        h('div', { class: 'ctl__group' },
-          h('label', { class: 'ctl__head', for: range.id }, 'Share of Medicare patients in MA plans'),
-          h('div', { class: 'calc__share' },
-            h('div', { class: 'calc__track' }, range, tick),
-            numField('maPct', 'Share of Medicare patients in MA plans, percent', { key: 'ma', pct: true, unit: '%', step: 0.1, hideLabel: true })),
-          echo),
-        h('div', { class: 'ctl__group' },
-          h('p', { class: 'ctl__head' }, 'Hospital basics'),
-          h('div', { class: 'calc__basics' },
-            numField('beds', 'Beds', { unit: 'beds' }),
-            numField('occ', 'Occupancy', { pct: true, unit: '%', step: 0.1 }),
-            numField('dis', 'Discharges a year, all payers', { step: 10 }),
-            numField('mcr', 'Medicare share of discharges', { pct: true, unit: '%', step: 0.1 })),
-          h('p', { class: 'fld__hint-line' }, 'Cost reports count available beds, which can exceed staffed beds. Enter your staffed count if you know it.'),
-          warn),
-        h('div', { class: 'ctl__group' }, lens.fs, lensNote),
-        h('div', { class: 'ctl__group' },
-          h('p', { class: 'ctl__head' }, 'Faster authorization'),
-          h('p', { class: 'calc__lead' }, 'Plan decisions take'),
-          h('div', { class: 'calc__faster' },
-            numField('t0', [h('span', { class: 'visually-hidden' }, 'Plan decision time, '), 'Now (survey average)'], { step: 0.5, unit: 'days', dp: 1 }),
-            h('span', { class: 'calc__arrow', 'aria-hidden': 'true' }, '→'),
-            numField('t1', [h('span', { class: 'visually-hidden' }, 'Plan decision time, '), 'With faster decisions'], { step: 0.5, unit: 'days', dp: 1 })),
-          fasterNote),
-        h('div', { class: 'ctl__group calc__share-row' },
-          copyBtn, linkInput, copied)),
-      h('div', { class: 'calc__results' }, led, sub, cap, board, ledger, live)),
+    awaitedNote,
+    calcBox,
     curveFig,
     drawer);
 
   // ---------- paint ----------
+  function showAwaited() {
+    const locked = !!awaited && !awaited.failed;
+    for (const el of [calcBox, curveFig, drawer]) flag(el, 'inert', locked);
+    awaitedNote.replaceChildren(...(!awaited ? [] : locked ? ['Loading this hospital\u2019s figures\u2026']
+      : ['The hospital in this link did not load, so its cost-report figures are not used here. ',
+        h('button', { type: 'button', class: 'seg__btn', onclick: () => window.location.reload() }, 'Reload the page')]));
+    flag(awaitedNote, 'hidden', !awaited);
+  }
   const show = (except) => { for (const c of controls) if (c.input !== except || !c.input) c.show(); };
   let queued = false;
   let touched = false;
@@ -410,6 +411,7 @@ export function renderCalculator(D, { query } = {}) {
   function changed(source) {
     show(source);
     touched = true;
+    if (awaited) { awaited = null; showAwaited(); } // after a failed load: the reader has moved on from the link
     if (queued) return;
     queued = true;
     raf(() => { queued = false; if (!gone) paint(); });
@@ -417,12 +419,22 @@ export function renderCalculator(D, { query } = {}) {
 
   function writeHash() {
     hashTimer = 0;
+    if (awaited) return; // the URL is the link still waiting for its hospital; an earlier edit must not write over it
     const w = typeof window !== 'undefined' ? window : null;
     if (!w?.history?.replaceState || !root.isConnected) return;
     const view = parseHash(w.location.hash).view;
     if (view !== 'home' && view !== 'calculator') return; // the reader has moved on; leave the URL alone
     const next = `#calculator?${encoded()}`;
     if (w.location.hash !== next) w.history.replaceState(w.history.state, '', next);
+  }
+
+  function announce({ named = false } = {}) {
+    clearTimeout(liveTimer);
+    liveTimer = setTimeout(() => {
+      const r = compute(inputs, P);
+      const beds = `${fmtBeds(isNum(r.beds) ? r.beds : 0)} beds held on an average day.`;
+      live.textContent = named && hospital ? `${hospital.name}: about ${beds}` : `About ${beds}`;
+    }, LIVE_DEBOUNCE_MS);
   }
 
   function paint() {
@@ -434,12 +446,7 @@ export function renderCalculator(D, { query } = {}) {
 
     // Start from
     presetBtns.forEach((b, i) => b.setAttribute('aria-pressed', String(D.presets[i] === preset)));
-    if (awaited) {
-      note.replaceChildren(...(awaited.failed
-        ? ['The hospital in this link did not load, so its cost-report figures are not used here. ',
-          h('button', { type: 'button', class: 'seg__btn', onclick: () => window.location.reload() }, 'Reload the page')]
-        : ['Loading the hospital in this link\u2026']));
-    } else if (hospital) {
+    if (hospital) {
       const x = hospital;
       const edited = editedFromReport();
       note.replaceChildren(h('strong', null, x.name), `, ${[x.city, x.st].filter(Boolean).join(', ')}. `,
@@ -562,13 +569,12 @@ export function renderCalculator(D, { query } = {}) {
     });
 
     // Share link, URL, announcement
-    linkInput.value = `${pageUrl()}#calculator?${encoded()}`;
+    linkInput.value = `${pageUrl()}#calculator?${awaited ? awaited.q : encoded()}`;
     copied.textContent = '';
     if (touched) {
       clearTimeout(hashTimer);
       hashTimer = setTimeout(writeHash, HASH_DEBOUNCE_MS);
-      clearTimeout(liveTimer);
-      liveTimer = setTimeout(() => { live.textContent = `About ${shown} beds held on an average day.`; }, LIVE_DEBOUNCE_MS);
+      announce();
     }
   }
 
@@ -579,19 +585,23 @@ export function renderCalculator(D, { query } = {}) {
     hashTimer = 0;
     liveTimer = 0;
   };
-  function restore(q) {
+  // late: the hospital list has just arrived for a link opened without it, so the new result is announced.
+  function restore(q, { late = false } = {}) {
     const next = fromQuery(q);
-    if (!awaited && (D.hospitals || !decodeState(q, D).hospitalId) && encodeState(next.inp, next.x?.id) === encoded()) return;
-    const busy = controls.find((c) => c.typing?.())?.input ?? null; // left alone: it is read when the reader commits it
+    const was = awaited;
+    awaitHospital(q);
+    showAwaited();
+    if (!was && !awaited && encodeState(next.inp, next.x?.id) === encoded()) return;
     inputs = next.inp;
     hospital = next.x;
-    awaitHospital(q);
-    show(busy);
+    show(null);
     paint();
+    if (late) announce({ named: true });
   }
   restoreHook = restore;
 
   awaitHospital(query);
+  showAwaited();
   show(null);
   paint();
   return root;

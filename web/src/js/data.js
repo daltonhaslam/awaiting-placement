@@ -21,14 +21,26 @@ export function loadData(raw) {
 // Loads the hospital list onto D, once. A failed load, or one still stalled after a minute, is forgotten, so the next call
 // tries again.
 const TIMEOUT_MS = 60000;
-const loads = new WeakMap();
+const loads = new WeakMap(); // D -> the load in progress
+const arrivals = new WeakMap(); // D -> { promise, resolve }, settled only when the list is here
 export function fetchHospitals(D, { priority = 'auto' } = {}) {
   if (D.hospitals) return Promise.resolve();
   if (!loads.has(D)) {
     loads.set(D, fetch(D.hospitalsUrl, { priority, signal: AbortSignal.timeout?.(TIMEOUT_MS) })
       .then((res) => { if (!res.ok) throw new Error(`hospital list: ${res.status}`); return res.json(); })
-      .then((list) => { D.hospitals = list; })
+      .then((list) => { D.hospitals = list; arrivals.get(D)?.resolve(); })
       .catch((e) => { loads.delete(D); throw e; }));
   }
   return loads.get(D);
+}
+
+// Resolves when the list is on D, whichever call loaded it, however many failed first. Starts no load itself.
+export function whenHospitals(D) {
+  if (D.hospitals) return Promise.resolve();
+  if (!arrivals.has(D)) {
+    let resolve;
+    const promise = new Promise((r) => { resolve = r; });
+    arrivals.set(D, { promise, resolve });
+  }
+  return arrivals.get(D).promise;
 }
