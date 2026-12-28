@@ -140,3 +140,32 @@ test('ArrowUp on a closed list reopens it and lands on the last option', () => {
   assert.equal(list.hasAttribute('hidden'), false);
   assert.equal(nodes.at(-1).getAttribute('aria-selected'), 'true');
 });
+
+test('typing before the hospital list has loaded: says so, then searches what was typed; a failed load can be retried', async () => {
+  const { hospitalBox } = await import('../src/js/ui/omnibox.js');
+  const { hospitals, ...core } = JSON.parse(readFileSync(new URL('./fixtures/ap.min.json', import.meta.url), 'utf8'));
+  const late = loadData({ ...core, hospitalsUrl: 'data/x.json' });
+  assert.equal(late.hospitalsById.size, 0);
+  const answers = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = () => new Promise((resolve) => { answers.push(resolve); });
+  const settle = () => new Promise((r) => { setTimeout(r, 0); });
+  try {
+    const root = hospitalBox(late);
+    const input = root.querySelector('input');
+    const list = root.querySelector('ul');
+    const type = (q) => { input.value = q; fire(input, 'input'); };
+    type('fix');
+    assert.match(list.textContent, /^Loading the hospital list/);
+    answers[0]({ ok: false, status: 503 });
+    await settle();
+    assert.match(list.textContent, /did not load/);
+    type('fixt');
+    type('fixture');
+    assert.equal(answers.length, 2, 'one new request, not one per keystroke');
+    answers[1]({ ok: true, json: async () => hospitals });
+    await settle();
+    assert.ok(opts(list).length >= 2 && !/Loading|did not load/.test(list.textContent), 'results for the text typed meanwhile');
+    assert.equal(late.hospitalsById.size, hospitals.length);
+  } finally { globalThis.fetch = realFetch; }
+});

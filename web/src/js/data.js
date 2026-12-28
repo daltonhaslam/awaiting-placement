@@ -1,17 +1,32 @@
 // Reads the inlined contract (<script id="ap-data">) and indexes it.
-// The contract's top-level keys (meta, national, model, presets, hospitals, gapHist, content) are spread onto D.
+// The contract's top-level keys (meta, national, model, presets, gapHist, content) are spread onto D. The hospital list
+// is most of the data, so the build moves it to a file of its own (D.hospitalsUrl) and the story page starts without it:
+// D.hospitals is undefined until fetchHospitals(D) resolves. Tests and the pre-render pass the whole contract as `raw`.
 export function loadData(raw) {
   if (!raw) {
     const el = document.getElementById('ap-data');
     if (!el) throw new Error('ap-data script missing');
     raw = JSON.parse(el.textContent);
-    el.remove(); // the parsed copy is all that is needed; drop the second ~1 MB string
+    el.remove(); // the parsed copy is all that is needed
   }
   const D = { ...raw, presetsById: new Map(raw.presets.map((x) => [x.id, x])) };
   let byId = null;
   Object.defineProperty(D, 'hospitalsById', {
     enumerable: true,
-    get: () => (byId ??= new Map(raw.hospitals.map((x) => [x.id, x]))),
+    get: () => (D.hospitals ? (byId ??= new Map(D.hospitals.map((x) => [x.id, x]))) : new Map()),
   });
   return D;
+}
+
+// Loads the hospital list onto D, once. A failed load is forgotten, so the next call tries again.
+const loads = new WeakMap();
+export function fetchHospitals(D, { priority = 'auto' } = {}) {
+  if (D.hospitals) return Promise.resolve();
+  if (!loads.has(D)) {
+    loads.set(D, fetch(D.hospitalsUrl, { priority })
+      .then((res) => { if (!res.ok) throw new Error(`hospital list: ${res.status}`); return res.json(); })
+      .then((list) => { D.hospitals = list; })
+      .catch((e) => { loads.delete(D); throw e; }));
+  }
+  return loads.get(D);
 }

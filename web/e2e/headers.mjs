@@ -2,26 +2,26 @@
 // every web font from its own origin, and makes no request to any other origin.
 // Usage: node e2e/headers.mjs
 import { chromium } from 'playwright';
-import { serveWithHeaders, builtPage, firstHospital, makeCheck } from './_lib.mjs';
+import { serveWithHeaders, builtPage, firstHospital, settled, makeCheck } from './_lib.mjs';
 
 const html = builtPage();
 const { base, close } = serveWithHeaders(html);
 const { check, report } = makeCheck('headers check');
 const browser = await chromium.launch({ channel: 'chrome' });
 const id = firstHospital(html).id;
-const fontUrls = new Set(); // each font file requested, checked once after the loop for its long-lived cache header
+const longLived = new Set(); // each font and data file requested, checked once after the loop for its long-lived cache header
 for (const hash of ['', '#methods', `#hospital-${id}`, `#calculator?h=${id}&l=hospital&p=diem`]) {
   const page = await browser.newPage();
   const errors = [];
   const foreign = [];
   page.on('request', (r) => {
     if (!r.url().startsWith(base) && !r.url().startsWith('data:')) foreign.push(r.url());
-    else if (r.url().endsWith('.woff2')) fontUrls.add(r.url());
+    else if (/\.woff2$|\/data\//.test(r.url())) longLived.add(r.url());
   });
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto(base + hash);
-  await page.waitForFunction(() => document.querySelector('#main > div'));
+  await settled(page);
   await page.waitForLoadState('networkidle'); // fonts and any blocked request have settled
   check(!errors.length, `${hash || '#'}: ${errors.join(' | ')}`);
   check(!foreign.length, `${hash || '#'}: third-party requests ${foreign.join(' | ')}`);
@@ -35,8 +35,8 @@ for (const hash of ['', '#methods', `#hospital-${id}`, `#calculator?h=${id}&l=ho
   }
   await page.close();
 }
-check(fontUrls.size > 0, 'no font file was requested');
-for (const url of fontUrls) {
+for (const kind of ['.woff2', '.json']) check([...longLived].some((u) => u.endsWith(kind)), `no ${kind} file was requested`);
+for (const url of longLived) {
   const res = await fetch(url);
   check(/immutable/.test(res.headers.get('cache-control') ?? ''), `${url}: cache-control ${res.headers.get('cache-control')}`);
 }

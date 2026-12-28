@@ -12,31 +12,39 @@ export const vercelConfig = JSON.parse(readFileSync(new URL('vercel.json', root)
 
 // E2E builds from the contract-shaped fixture into a temp dir (never touches docs/).
 // Set E2E_DOCS=1 to test the committed docs/index.html instead.
+let builtDir = null; // where the page under test was built: its data/ is served from there
 export function builtPagePath() {
-  if (process.env.E2E_DOCS) return new URL(`${vercelConfig.outputDirectory}/index.html`, root).pathname;
+  if (process.env.E2E_DOCS) { builtDir = outDir; return join(outDir, 'index.html'); }
   const out = mkdtempSync(join(tmpdir(), 'ap-e2e-'));
   execFileSync('node', ['build.mjs'], { cwd: new URL('web/', root).pathname, stdio: 'pipe',
     env: { ...process.env, AP_DATA: 'test/fixtures/ap.min.json', BUILD_OUT_DIR: out } });
+  builtDir = out;
   return join(out, 'index.html');
 }
 export const builtPage = () => readFileSync(builtPagePath());
 
 // The first hospital of whichever data is under test, so route checks never hard-code an id.
-export function firstHospital(html) {
+export const firstHospital = (html) => pageData(html).hospitals[0];
+// The page's data with the hospital list from its own file put back.
+export function pageData(html) {
   const m = /<script id="ap-data" type="application\/json">(.*?)<\/script>/s.exec(String(html));
   if (!m) throw new Error('ap-data script not found in built page');
-  return JSON.parse(m[1]).hospitals[0];
+  const core = JSON.parse(m[1]);
+  return { ...core, hospitals: JSON.parse(readFileSync(join(builtDir, core.hospitalsUrl), 'utf8')) };
 }
+// The app has rendered the route: the pre-render is gone and nothing is waiting for the hospital list.
+export const settled = (page) => page.waitForFunction(() => !document.documentElement.hasAttribute('data-boot') && !document.querySelector('[data-waiting]'));
 
 // The static files beside the page (fonts, icons), served from the committed output directory as Vercel serves them.
-const STATIC_TYPES = { '.woff2': 'font/woff2', '.png': 'image/png', '.ico': 'image/x-icon' };
+const STATIC_TYPES = { '.woff2': 'font/woff2', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
 const outDir = fileURLToPath(new URL(`${vercelConfig.outputDirectory}/`, root));
 function staticFile(url) {
   let rel;
   try { rel = decodeURIComponent(new URL(url, 'http://x').pathname); } catch { return null; }
-  const path = normalize(join(outDir, rel));
+  const dir = rel.startsWith('/data/') ? builtDir : outDir;
+  const path = normalize(join(dir, rel));
   const type = STATIC_TYPES[extname(path)];
-  if (!type || !path.startsWith(outDir) || !existsSync(path) || !statSync(path).isFile()) return null;
+  if (!type || !path.startsWith(dir) || !existsSync(path) || !statSync(path).isFile()) return null;
   return { type, body: readFileSync(path) };
 }
 

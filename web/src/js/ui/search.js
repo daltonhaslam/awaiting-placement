@@ -32,9 +32,11 @@ function entry(x) {
 
 export const buildIndex = (D) => (D.hospitals || []).map(entry);
 
-// One index per data object, built on first use (normalizing ~2,600 names is not free at startup).
+// One index per data object, built on first use (normalizing ~2,600 names is not free at startup). Null until the
+// hospital list has loaded (data.js fetchHospitals).
 const cache = new WeakMap();
 export function hospitalIndex(D) {
+  if (!D.hospitals) return null;
   if (!cache.has(D)) cache.set(D, buildIndex(D));
   return cache.get(D);
 }

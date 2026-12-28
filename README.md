@@ -21,7 +21,7 @@ Works at 360 px wide and in light and dark mode. Charts and panels have text equ
 
 ## One file
 
-The build writes a single page, `docs/index.html`, with the data, styles and script inlined. Its fonts are served from the same site (`docs/fonts/`, SIL Open Font License), so the page makes no third-party request. It sets no cookies and makes no third-party request. Page views are counted anonymously with Vercel Web Analytics: the count is served from this same site, uses no personal identifiers, and sends only the page path. Nothing you enter in the calculator is sent.
+The build writes a single page, `docs/index.html`, with the styles, script and national data inlined. The hospital list, most of the data, is a separate file (`docs/data/`) the page fetches after it has started, so the story shows and works first. Its fonts are served from the same site (`docs/fonts/`, SIL Open Font License), so the page makes no third-party request. It sets no cookies and makes no third-party request. Page views are counted anonymously with Vercel Web Analytics: the count is served from this same site, uses no personal identifiers, and sends only the page path. Nothing you enter in the calculator is sent.
 
 The same build emits `docs/robots.txt`, `docs/sitemap.xml`, `docs/llms.txt`, `docs/site.css` and one plain-HTML table of hospitals per state (`docs/state/<xx>/`, linked from `/state/`), all from the same data; CI rebuilds them and fails on any difference.
 
@@ -113,14 +113,14 @@ fresh build, runs from committed files.
 - [ ] `cd web && node og.mjs` to regenerate the share card (and `og.stamp.json`, the hash of the card's HTML that `npm test` checks), and `node icons.mjs` if the hero number changed (the favicon shows it; `icons.stamp.json` is checked the same way), then `node build.mjs` so the image URL (`?v=` content hash) and CSP hashes are current.
 - [ ] `cd web && node test/fixtures/refresh.mjs` so the test fixture carries the new content and model (`npm test` fails until it does). If the pipeline added, renamed or dropped a field in `ap.json`, add `--schema` and review the `test/ap.schema.json` diff: it is the list of what the page reads.
 - [ ] `npm test` and all three e2e commands.
-- [ ] Commit `docs/index.html`, `docs/og.png`, the icons and `vercel.json` together.
+- [ ] Commit `docs/index.html`, `docs/data/`, `docs/og.png`, the icons and `vercel.json` together.
 - [ ] Push and check the `check` workflow (`.github/workflows/check.yml`, on every push to `main` and every pull request) is green: it runs the Python and unit tests, rebuilds `docs/index.html` from the committed `ap.json` and fails unless it is byte-identical, then runs `npm run e2e:docs` against the committed page. A red rebuild step means the committed page is stale: rebuild locally and commit it with `vercel.json`.
 
 ## Layout
 
 ```
 .github/workflows/    check.yml: tests, byte-identical rebuild and e2e on every push to main and every pull request
-docs/                 published page (index.html), share card (og.png), icons, self-hosted fonts (fonts/), and
+docs/                 published page (index.html), hospital list (data/), share card (og.png), icons, self-hosted fonts (fonts/), and
                       hand-written 404.html, robots.txt, sitemap.xml
 pipeline/
   fetch.py            download + sha256-verify raw files into data/raw/ (gitignored)

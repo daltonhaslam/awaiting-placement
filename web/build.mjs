@@ -1,11 +1,13 @@
-// Bundle JS, inline CSS + data, write ../docs/index.html (one self-contained page).
+// Bundle JS, inline CSS + data, write ../docs/index.html. The hospital list, most of the data, goes to a file of its own
+// (docs/data/hospitals.<hash>.json) that the page fetches after it has started (src/js/data.js).
 // Env: AP_DATA  data file (default src/data/ap.json, produced by the pipeline);
-//      BUILD_OUT_DIR  write the build there instead of ../docs (tests): index.html, robots.txt, sitemap.xml, llms.txt,
+//      BUILD_OUT_DIR  write the build there instead of ../docs (tests): index.html, data/, robots.txt, sitemap.xml, llms.txt,
 //      site.css and state/. A custom AP_DATA requires BUILD_OUT_DIR, so a fixture build never overwrites committed docs/.
 // Only a build with neither set updates vercel.json's CSP hashes.
 import { build, transform } from 'esbuild';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { escapeInlineScript, cspHash, withScriptHashes } from './inline-script.mjs';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { join, resolve } from 'node:path';
 import { SITE, THEME_KEY, PUBLISHED } from './src/js/site.js';
@@ -53,7 +55,10 @@ const css = (await transform([fontsCss, tokens, `:root[data-theme="dark"] {${dar
 const js = (await build({ entryPoints: [fileURLToPath(here('src/js/main.js'))], bundle: true, format: 'iife',
   minify: true, write: false, target: 'es2020', legalComments: 'none' })).outputFiles[0].text;
 // Escape every '<' so no data string can close the script element.
-const data = rawData.replace(/</g, '\\u003c');
+const { hospitals, ...core } = parsed;
+const hospitalsJson = JSON.stringify(hospitals);
+const hospitalsUrl = `data/hospitals.${createHash('sha256').update(hospitalsJson).digest('hex').slice(0, 10)}.json`;
+const data = JSON.stringify({ ...core, hospitalsUrl }).replace(/</g, '\\u003c');
 
 // Attribute values in the head: a quote or angle bracket in the copy must not end the attribute or the tag.
 const attr = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -123,8 +128,11 @@ if (process.env.AP_DATA && !process.env.BUILD_OUT_DIR) {
 const outDir = process.env.BUILD_OUT_DIR ?? fileURLToPath(here('../docs/'));
 mkdirSync(outDir, { recursive: true });
 writeFileSync(join(outDir, 'index.html'), doc);
+rmSync(join(outDir, 'data'), { recursive: true, force: true }); // the last build's file has another hash
+mkdirSync(join(outDir, 'data'));
+writeFileSync(join(outDir, hospitalsUrl), hospitalsJson);
 const kb = (s) => `${(Buffer.byteLength(s) / 1024).toFixed(0)} KB`;
-console.log(`${join(outDir, 'index.html')} ${kb(doc)} (js ${kb(js)}, css ${kb(css)}, data ${kb(data)}, pre-rendered ${kb(pre.main + pre.footer)})`);
+console.log(`${join(outDir, 'index.html')} ${kb(doc)} (js ${kb(js)}, css ${kb(css)}, data ${kb(data)}, hospitals file ${kb(hospitalsJson)}, pre-rendered ${kb(pre.main + pre.footer)})`);
 
 // Machine-readable surface, from the same parsed data as the page: robots.txt, sitemap.xml, llms.txt, and one plain-HTML
 // table per state at /state/<xx>/ (plus /state/). The state pages link /site.css (same CSS as the inlined copy; the CSP's

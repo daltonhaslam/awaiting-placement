@@ -4,8 +4,7 @@ import { figure } from '../ui/figure.js';
 import { tableAlt } from '../ui/tableAlt.js';
 import { sourceLinks } from '../ui/source.js';
 import { hcrisSource } from '../content.js';
-import { omnibox } from '../ui/omnibox.js';
-import { hospitalIndex } from '../ui/search.js';
+import { hospitalBox } from '../ui/omnibox.js';
 import { fmt1, fmt2, fmtPct } from '../format.js';
 import { lineSeries } from '../charts/lineSeries.js';
 import { legend, niceMax, axisPad } from '../charts/shared.js';
@@ -102,5 +101,5 @@ export function renderShare(D) {
     h('div', { class: 'lookup' },
       h('h3', { class: 'lookup__title' }, 'Look up a hospital'),
       h('p', { class: 'lookup__text' }, 'Each hospital has its own stay gap and MA share. Search by name, city or six-digit CMS certification number (CCN).'),
-      omnibox(() => hospitalIndex(D), { label: 'Hospital name, city or CCN', placeholder: 'For example, a hospital name or city' })));
+      hospitalBox(D, { label: 'Hospital name, city or CCN', placeholder: 'For example, a hospital name or city' })));
 }

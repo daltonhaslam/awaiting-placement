@@ -7,8 +7,7 @@ import { nowServing, update } from '../ui/nowServing.js';
 import { figure } from '../ui/figure.js';
 import { tableAlt } from '../ui/tableAlt.js';
 import { typedSources, assumptionList, keepIds } from '../ui/source.js';
-import { omnibox } from '../ui/omnibox.js';
-import { hospitalIndex } from '../ui/search.js';
+import { hospitalBox } from '../ui/omnibox.js';
 import { DEST_LABEL } from '../ui/sign.js';
 import { link, parseHash } from '../router.js';
 import { bedBoard, boardCounts } from '../charts/bedBoard.js';
@@ -159,7 +158,7 @@ export function renderCalculator(D, { query } = {}) {
   const presetBtns = D.presets.map((p) => h('button', {
     type: 'button', class: 'seg__btn', 'aria-pressed': 'false', onclick: () => usePreset(p) }, p.label));
   const note = h('p', { class: 'calc__note' });
-  const picker = omnibox(() => hospitalIndex(D), { label: 'or find a hospital', onPick: (r) => {
+  const picker = hospitalBox(D, { label: 'or find a hospital', onPick: (r) => {
     const x = D.hospitalsById.get(r.key);
     if (x) useHospital(x);
   } });

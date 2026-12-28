@@ -26,7 +26,10 @@ test('one data script, no raw closing tag inside it', () => {
   const body = /<script id="ap-data" type="application\/json">([\s\S]*?)<\/script>/.exec(html)[1];
   assert.ok(!/<\/script/i.test(body));
   assert.ok(!body.includes('<'));
-  assert.ok(JSON.parse(body).hospitals.length === 7);
+  const core = JSON.parse(body);
+  assert.equal(core.hospitals, undefined, 'the hospital list is not inlined');
+  assert.match(core.hospitalsUrl, /^data\/hospitals\.[0-9a-f]{10}\.json$/);
+  assert.deepEqual(JSON.parse(readFileSync(join(out, core.hospitalsUrl), 'utf8')), fixture.hospitals);
 });
 test('title and fonts', () => {
   assert.match(html, /<title>Awaiting Placement/);

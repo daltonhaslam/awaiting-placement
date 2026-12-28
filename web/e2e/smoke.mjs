@@ -3,15 +3,15 @@
 // fallbacks set every width check, and any console error is real.
 // Usage: node e2e/smoke.mjs   (exit 1 on any failure)
 import { chromium } from 'playwright';
-import { serveWithHeaders, builtPage, firstHospital, makeCheck } from './_lib.mjs';
+import { serveWithHeaders, builtPage, pageData, settled, makeCheck } from './_lib.mjs';
 import { HASH_DEBOUNCE_MS, LIVE_DEBOUNCE_MS, NOTICE_FADE_MS } from '../src/js/timing.js';
 import { cardNumbers } from '../og-card.mjs';
 import { ledGlyphs } from '../src/js/format.js';
 
 const html = builtPage();
 const { base: PAGE, close } = serveWithHeaders(html);
-const hospital = firstHospital(html);
-const data = JSON.parse(/<script id="ap-data" type="application\/json">(.*?)<\/script>/s.exec(String(html))[1]);
+const data = pageData(html);
+const hospital = data.hospitals[0];
 const LED = cardNumbers(data).now; // the hero's LED value, from the same table the hero reads
 const HOSTILE = '#calculator?b=abc&a=5&l=<script>&h=../x';
 // Fixture edge cases: gap below zero, flagged occupancy, a missing trend year (real builds: unknown ids render not-found).
@@ -44,7 +44,11 @@ const stubFonts = (ctx) => ctx.route(FONT_FILE, (r) => r.fulfill({ status: 200, 
 const newPage = async (opts) => {
   const ctx = await browser.newContext(opts);
   await stubFonts(ctx);
-  return ctx.newPage();
+  const page = await ctx.newPage();
+  // Every goto of the app also waits until it has rendered the route (the bare page below never does).
+  const goto = page.goto.bind(page);
+  page.goto = async (url, o) => { const res = await goto(url, o); if (url.startsWith(PAGE) && opts?.javaScriptEnabled !== false) await settled(page); return res; };
+  return page;
 };
 
 for (const scheme of ['light', 'dark']) {
@@ -194,6 +198,66 @@ for (const motion of ['no-preference', 'reduce']) {
     await page.close();
   }
   srv.close();
+}
+// The hospital list held back, then released or refused: the story page runs without it; pages that need it wait, and say
+// so plainly (with a working retry) when it cannot be had.
+{
+  const DATA = /\/data\/hospitals\./;
+  const boot = async () => {
+    const ctx = await browser.newContext();
+    await stubFonts(ctx);
+    let mode = 'hold';
+    const held = [];
+    const act = (r) => (mode === 'fail' ? r.abort() : r.continue());
+    await ctx.route(DATA, (r) => { if (mode === 'hold') held.push(r); else act(r); });
+    const page = await ctx.newPage();
+    return { page, ctx, set: (m) => { mode = m; return Promise.all(held.splice(0).map(act)); } };
+  };
+  const h1 = (page) => page.evaluate(() => [...document.querySelectorAll('#main h1')].find((e) => e.checkVisibility())?.textContent ?? '');
+  const isUp = (page, name) => until(page, `"${name}"`, (n) => document.querySelector('#main h1')?.textContent === n && !document.querySelector('[data-prerender]'), name);
+  {
+    const { page, ctx, set } = await boot();
+    await page.goto(PAGE);
+    await until(page, 'the story page to run without the hospital list', () => !document.documentElement.hasAttribute('data-boot'));
+    await page.fill('section[aria-labelledby="share"] .omni input', hospital.name);
+    check(/Loading the hospital list/.test(await page.textContent('section[aria-labelledby="share"] .omni__list')), 'search before the list arrives says it is loading');
+    await page.evaluate((id) => { location.hash = `#hospital-${id}`; }, hospital.id);
+    await until(page, 'a stand-in for the hospital page', () => document.querySelector('#main [data-waiting]')?.checkVisibility());
+    await set('ok');
+    await isUp(page, hospital.name);
+    await ctx.close();
+  }
+  {
+    const { page, ctx, set } = await boot();
+    await page.goto(`${PAGE}#hospital-${hospital.id}`);
+    check(await page.evaluate(() => document.querySelector('.loading')?.checkVisibility()), 'hospital link shows "Loading…" until the list arrives');
+    await set('fail');
+    await isUp(page, 'This page did not load');
+    await set('ok');
+    await page.click('#main button');
+    await isUp(page, hospital.name);
+    await ctx.close();
+  }
+  {
+    const { page, ctx, set } = await boot();
+    await page.goto(`${PAGE}#methods`);
+    const before = await h1(page);
+    await set('fail');
+    await frames(page, 10);
+    check(before !== '' && (await h1(page)) === before, `Methods stays readable without the list (${before})`);
+    // Leaving a page that is still waiting: the page the reader went to wins.
+    await set('hold');
+    await page.evaluate(() => { location.hash = '#'; });
+    await until(page, 'the story page after leaving Methods', () => document.querySelector('.hero') && !document.documentElement.hasAttribute('data-boot'));
+    await page.evaluate(() => { location.hash = '#methods'; });
+    await until(page, 'the Methods stand-in', () => document.querySelector('#main [data-waiting]'));
+    await page.evaluate(() => { location.hash = '#'; });
+    await until(page, 'the story page again', () => document.querySelector('.hero'));
+    await set('ok');
+    await frames(page, 10);
+    check(await page.evaluate(() => document.querySelector('.hero') !== null), 'a late list does not pull the reader back to Methods');
+    await ctx.close();
+  }
 }
 // After the app has run: nothing pre-rendered survives, ids are unique, one of each landmark, and the hero LED kept its
 // number (no reset to 00) on the first render.

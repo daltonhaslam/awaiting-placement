@@ -1,14 +1,23 @@
 import { h, clear } from '../dom.js';
-import { searchIndex } from './search.js';
+import { fetchHospitals } from '../data.js';
+import { hospitalIndex, searchIndex } from './search.js';
 import { link } from '../router.js';
 
 let uid = 0;
 
+const NO_MATCH = 'No matches. Try a city, a state, or the six-digit CCN.';
+const LOADING = 'Loading the hospital list\u2026';
+const FAILED = 'The hospital list did not load. Check your connection, then type again.';
+
+// The search box over D's hospitals, which may still be loading when the reader starts to type.
+export const hospitalBox = (D, opts) => omnibox(() => hospitalIndex(D), { load: () => fetchHospitals(D), ...opts });
+
 // Accessible combobox over the hospital index. Arrow keys move, Enter or click picks; Escape closes the list, and a
 // second Escape (list already closed) clears the text.
 // index: an index array or a function returning one (built on first keystroke). onPick(result) replaces the default,
-// which opens the hospital's profile. Names render as text only.
-export function omnibox(index, { label = 'Find a hospital', placeholder = 'Hospital name, city or CCN', onPick } = {}) {
+// which opens the hospital's profile. Names render as text only. If the function returns null, the list is not here yet:
+// load() fetches it, and what the reader has typed by then is searched when it arrives.
+export function omnibox(index, { label = 'Find a hospital', placeholder = 'Hospital name, city or CCN', onPick, load } = {}) {
   uid += 1;
   const getIndex = typeof index === 'function' ? index : () => index;
   const listId = `omni-list-${uid}`;
@@ -49,11 +58,11 @@ export function omnibox(index, { label = 'Find a hospital', placeholder = 'Hospi
     if (onPick) onPick(r);
     else window.location.hash = link('hospital', r.key);
   };
-  const paint = () => {
+  const paint = (empty = NO_MATCH) => {
     clear(list);
     if (!results.length) {
       list.append(h('li', { class: 'omni__empty', role: 'option', 'aria-disabled': 'true', 'aria-selected': 'false' },
-        'No matches. Try a city, a state, or the six-digit CCN.'));
+        empty));
     }
     options = results.map((r, i) => h('li', {
       role: 'option', id: `${listId}-${i}`, 'aria-selected': String(i === active),
@@ -67,11 +76,19 @@ export function omnibox(index, { label = 'Find a hospital', placeholder = 'Hospi
     input.setAttribute('aria-expanded', 'true');
   };
 
-  input.addEventListener('input', () => {
-    results = searchIndex(getIndex(), input.value);
+  let waiting = false;
+  const search = () => {
+    const index = getIndex();
+    results = index ? searchIndex(index, input.value) : [];
     active = results.length ? 0 : -1;
-    if (input.value.trim()) paint(); else close();
-  });
+    if (!input.value.trim()) { close(); return; }
+    paint(index ? NO_MATCH : LOADING);
+    if (index || waiting) return;
+    waiting = true;
+    // `open`: a reader who has left the field gets no list popping up behind them.
+    load().then(() => { waiting = false; if (open) search(); }, () => { waiting = false; if (open) paint(FAILED); });
+  };
+  input.addEventListener('input', search);
   // An arrow key on a closed list opens it first, so the highlight it moves is on screen.
   const reopen = () => { if (open || !results.length) return; active = -1; paint(); };
   input.addEventListener('keydown', (e) => {

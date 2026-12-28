@@ -4,7 +4,7 @@
 //        E2E_DOCS=1 shoots the committed docs/index.html (real data) instead of the fixture build.
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
-import { builtPagePath } from './_lib.mjs';
+import { builtPage, serveWithHeaders, settled } from './_lib.mjs';
 
 const args = process.argv.slice(2);
 const shots = args.length
@@ -13,7 +13,7 @@ const shots = args.length
 
 const out = new URL('screenshots/', import.meta.url);
 mkdirSync(out, { recursive: true });
-const page0 = `file://${builtPagePath()}`;
+const { base: page0, close } = serveWithHeaders(builtPage());
 const browser = await chromium.launch({ channel: 'chrome' });
 for (const { hash, name, width, theme, full, sel } of shots) {
   const p = await browser.newPage({ viewport: { width, height: 900 }, colorScheme: theme });
@@ -21,6 +21,7 @@ for (const { hash, name, width, theme, full, sel } of shots) {
   p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   p.on('pageerror', (e) => errors.push(String(e)));
   await p.goto(page0 + hash);
+  await settled(p);
   await p.evaluate(() => document.fonts.ready);
   // Let the Now Serving count-up finish: the digits have held still for 30 frames.
   await p.evaluate(() => new Promise((done) => {
@@ -42,3 +43,4 @@ for (const { hash, name, width, theme, full, sel } of shots) {
   await p.close();
 }
 await browser.close();
+close();

@@ -1,7 +1,7 @@
-import { clear, flushDraws } from './dom.js';
+import { h, clear, flushDraws } from './dom.js';
 import { SITE } from './site.js';
-import { onRoute, bootPage } from './router.js';
-import { loadData } from './data.js';
+import { onRoute, bootPage, parseHash } from './router.js';
+import { loadData, fetchHospitals } from './data.js';
 import { themeButton } from './ui/theme.js';
 import { tooltip } from './ui/tooltip.js';
 import { trackTopbar } from './ui/topbar.js';
@@ -52,22 +52,53 @@ function view(r) {
 const queueSlot = document.getElementById('queue-slot');
 let current = null;
 let unbindQueue = null;
+function unmount() {
+  unbindQueue?.();
+  unbindQueue = null;
+  disposeCalculator();
+  resetFigures();
+  clear(main);
+}
+
+// The hospital list comes in a file of its own (see data.js). The story page renders without it; Methods (its counts), a
+// hospital's page and a calculator link that names a hospital wait for it. On a first load the pre-rendered page or
+// "Loading…" is already showing; later, a plain "Loading…" stands in, except over a mounted story page, which stays.
+const needsHospitals = (r) => r.view === 'methods' || r.view === 'hospital'
+  || (r.view === 'calculator' && new URLSearchParams(r.query).has('h'));
+let waitingFor = null; // the route waiting for the list, or null
+function standIn(...children) {
+  unmount();
+  document.documentElement.removeAttribute('data-boot');
+  main.append(h('div', { class: 'wrap view' }, children));
+  current = 'stand-in';
+}
+function waitForHospitals(r) {
+  waitingFor = r;
+  const mounted = current === 'home' && r.view === 'calculator';
+  if (current !== null && !mounted) standIn(h('p', { role: 'status', 'data-waiting': true }, 'Loading\u2026'));
+  fetchHospitals(D).then(() => { if (waitingFor === r) show(r); }, () => {
+    if (waitingFor !== r) return;
+    waitingFor = null;
+    if (current === null && r.view === 'methods') return; // the pre-rendered Methods page is complete: leave it up
+    standIn(h('h1', null, 'This page did not load'),
+      h('p', { role: 'status' }, 'The hospital list could not be downloaded. Check your connection and try again.'),
+      h('p', null, h('button', { type: 'button', class: 'seg__btn', onclick: () => show(parseHash(window.location.hash)) }, 'Try again')));
+  });
+}
 // Pre-rendered: the build puts the story page and Methods in <main> (see prerender.mjs), and the head script's data-boot
 // shows the one this route renders. The first render below replaces it in the same task (clear, render, draw), so no
 // frame shows an empty page, and nothing pre-rendered (ids, landmarks) survives. Over the pre-rendered story page the
 // hero LED the reader is already looking at keeps its number instead of resetting to 00 to count up.
-onRoute((r) => {
+function show(r) {
   tooltip.hide();
   closeTouchTip();
+  if (needsHospitals(r) && !D.hospitals) { waitForHospitals(r); return; }
+  waitingFor = null;
   const page = bootPage(r.view);
   const key = page === 'other' ? `${r.view}:${r.id ?? ''}` : page; // each hospital is its own page
   if (key !== current) {
     const first = current === null;
-    unbindQueue?.();
-    unbindQueue = null;
-    disposeCalculator();
-    resetFigures();
-    clear(main);
+    unmount();
     if (key === 'home') renderHome(main, D, r, { animate: !(first && document.documentElement.dataset.boot === 'home') });
     else main.append(view(r));
     flushDraws();
@@ -84,4 +115,8 @@ onRoute((r) => {
   else window.scrollTo(0, 0);
   if (key === 'home' && !unbindQueue) unbindQueue = bindQueue(D, { slot: queueSlot, root: main });
   document.title = key === 'home' ? HOME_TITLE : `${titleFor(r)} · ${SITE.name}`;
-});
+}
+onRoute(show);
+// Start the download now, so the search boxes and the other pages are usually ready before the reader is; behind the
+// fonts unless this route is waiting for it.
+fetchHospitals(D, { priority: 'low' }).catch(() => {}); // whoever needs the list asks again and reports a failure
