@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { join, resolve } from 'node:path';
 import { SITE, THEME_KEY, PUBLISHED } from './src/js/site.js';
 import { SECTIONS, parseHash, bootPage } from './src/js/router.js';
+import { hospitalStats } from './src/js/hospitalStats.js';
 import { cardImageUrl, cardNumbers, cssColor, iconSvg } from './og-card.mjs';
 import { prerender } from './prerender.mjs';
 import { stateGroups, renderStatePage, renderStateIndex, robotsTxt, sitemapXml, llmsTxt, websiteLd, ldJson, statePath, STATE_CSS } from './state-pages.mjs';
@@ -58,7 +59,7 @@ const js = (await build({ entryPoints: [fileURLToPath(here('src/js/main.js'))], 
 const { hospitals, ...core } = parsed;
 const hospitalsJson = JSON.stringify(hospitals);
 const hospitalsUrl = `data/hospitals.${createHash('sha256').update(hospitalsJson).digest('hex').slice(0, 10)}.json`;
-const data = JSON.stringify({ ...core, hospitalsUrl }).replace(/</g, '\\u003c');
+const data = JSON.stringify({ ...core, hospitalsUrl, hospitalStats: hospitalStats(hospitals) }).replace(/</g, '\\u003c');
 
 // Attribute values in the head: a quote or angle bracket in the copy must not end the attribute or the tag.
 const attr = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');

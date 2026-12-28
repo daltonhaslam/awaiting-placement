@@ -60,11 +60,11 @@ function unmount() {
   clear(main);
 }
 
-// The hospital list comes in a file of its own (see data.js). The story page runs without it (its calculator handles a link
-// that names a hospital); Methods (its counts) and a hospital's page wait for it. Until the app's first render, data-boot
-// shows the waiting route's pre-rendered page or "Loading…"; after it, a plain "Loading…" stands in.
-const needsHospitals = (r) => r.view === 'methods' || r.view === 'hospital';
-let waiting = null; // { r, y }: the route waiting for the list, and the scroll position it started at; or null
+// The hospital list comes in a file of its own (see data.js), and only a hospital's page waits for it: the calculator
+// handles a link that names a hospital, and Methods' counts are in the page. Until the app's first render, data-boot shows
+// "Loading…" for that page; after it, a plain "Loading…" stands in.
+const needsHospitals = (r) => r.view === 'hospital';
+let waiting = null; // the route waiting for the list, or null
 function standIn(...children) {
   unmount();
   document.documentElement.removeAttribute('data-boot');
@@ -72,18 +72,14 @@ function standIn(...children) {
   current = 'stand-in';
 }
 function waitForHospitals(r) {
-  if (current !== null) standIn(h('p', { role: 'status', 'data-waiting': true }, 'Loading\u2026'));
-  else {
-    document.documentElement.dataset.boot = bootPage(r.view);
-    if (r.section) document.getElementById(r.section)?.scrollIntoView();
-    else if (waiting) window.scrollTo(0, 0); // the reader moved on from another waiting page
+  if (current !== null) {
+    standIn(h('p', { role: 'status', 'data-waiting': true }, 'Loading\u2026'));
+    window.scrollTo(0, 0);
   }
-  document.title = `${r.view === 'methods' ? titleFor(r) : 'Loading'} · ${SITE.name}`;
-  const mine = { r, y: window.scrollY };
-  waiting = mine;
-  fetchHospitals(D).then(() => { if (waiting === mine) show(r); }, () => {
-    if (waiting !== mine) return;
-    if (current === null && r.view === 'methods') return; // the pre-rendered Methods page is complete: leave it up
+  document.title = `Loading · ${SITE.name}`;
+  waiting = r;
+  fetchHospitals(D).then(() => { if (waiting === r) show(r); }, () => {
+    if (waiting !== r) return;
     // A reload, not another fetch: a newer deploy has replaced the file this page names.
     const h1 = h('h1', { tabindex: '-1' }, 'This page did not load');
     standIn(h1,
@@ -102,8 +98,6 @@ function show(r) {
   tooltip.hide();
   closeTouchTip();
   if (needsHospitals(r) && !D.hospitals) { waitForHospitals(r); return; }
-  // The reader has scrolled the pre-rendered page while it waited for the list: swap it under them, without moving them.
-  const reading = current === null && waiting?.r === r && r.view === 'methods' && Math.abs(window.scrollY - waiting.y) > 4 ? window.scrollY : null;
   waiting = null;
   const page = bootPage(r.view);
   const key = page === 'other' ? `${r.view}:${r.id ?? ''}` : page; // each hospital is its own page
@@ -115,15 +109,14 @@ function show(r) {
     flushDraws();
     // A new page puts focus on its heading, so a keyboard or screen-reader user lands where they navigated to. The
     // story page keeps today's behaviour: its sections scroll into view without moving focus.
-    if (key !== 'home' && reading === null) {
+    if (key !== 'home') {
       const h1 = main.querySelector('h1');
       if (h1) { h1.setAttribute('tabindex', '-1'); h1.focus({ preventScroll: true }); }
     }
     if (first) document.documentElement.removeAttribute('data-boot');
     current = key;
   } else if (r.view === 'calculator' && r.query) restoreCalculator(r.query); // a new scenario link while the page is up
-  if (reading !== null) window.scrollTo(0, reading);
-  else if (r.section) document.getElementById(r.section)?.scrollIntoView();
+  if (r.section) document.getElementById(r.section)?.scrollIntoView();
   else window.scrollTo(0, 0);
   if (key === 'home' && !unbindQueue) unbindQueue = bindQueue(D, { slot: queueSlot, root: main });
   document.title = key === 'home' ? HOME_TITLE : `${titleFor(r)} · ${SITE.name}`;

@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { SITE, FONTS_HREF } from '../src/js/site.js';
 import { cardHtml, cardImageUrl, cardNumbers, iconSvg, iconsStamp } from '../og-card.mjs';
 import { loadData } from '../src/js/data.js';
+import { hospitalStats } from '../src/js/hospitalStats.js';
 import { escapeInlineScript, cspHash } from '../inline-script.mjs';
 import { parseHTML } from 'linkedom';
 import { prerender } from '../prerender.mjs';
@@ -28,6 +29,7 @@ test('one data script, no raw closing tag inside it', () => {
   assert.ok(!body.includes('<'));
   const core = JSON.parse(body);
   assert.equal(core.hospitals, undefined, 'the hospital list is not inlined');
+  assert.deepEqual(core.hospitalStats, JSON.parse(JSON.stringify(hospitalStats(fixture.hospitals))), 'Methods\' counts are in the page');
   assert.match(core.hospitalsUrl, /^data\/hospitals\.[0-9a-f]{10}\.json$/);
   assert.deepEqual(JSON.parse(readFileSync(join(out, core.hospitalsUrl), 'utf8')), fixture.hospitals);
 });

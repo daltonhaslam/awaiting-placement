@@ -213,7 +213,6 @@ for (const motion of ['no-preference', 'reduce']) {
     const page = await ctx.newPage();
     return { page, ctx, set: (m) => { mode = m; return Promise.all(held.splice(0).map(act)); } };
   };
-  const h1 = (page) => page.evaluate(() => [...document.querySelectorAll('#main h1')].find((e) => e.checkVisibility())?.textContent ?? '');
   const isUp = (page, name) => until(page, `"${name}"`, (n) => document.querySelector('#main h1')?.textContent === n && !document.querySelector('[data-prerender]'), name);
   {
     const { page, ctx, set } = await boot();
@@ -239,29 +238,32 @@ for (const motion of ['no-preference', 'reduce']) {
     await isUp(page, hospital.name);
     await ctx.close();
   }
-  // A first load still waiting, then Methods: its pre-rendered page shows at once, and stays if the list fails.
+  // Methods never waits for the list, opened directly or from a page that does wait, and a late list does not pull the
+  // reader back to the page they left.
   {
     const { page, ctx, set } = await boot();
-    await page.goto(`${PAGE}#hospital-${hospital.id}`);
+    const methodsUp = () => document.querySelector('#main .methods__toc') && !document.querySelector('[data-prerender]') && document.title === 'Methods · Awaiting Placement';
+    await page.goto(`${PAGE}#methods`);
+    await until(page, 'Methods without the list', methodsUp);
+    const direct = await page.evaluate(() => document.getElementById('main').innerText);
+    await page.evaluate((id) => { location.hash = `#hospital-${id}`; }, hospital.id);
+    await until(page, 'the stand-in', () => document.querySelector('#main [data-waiting]') && document.title === 'Loading · Awaiting Placement');
     await page.evaluate(() => { location.hash = '#methods'; });
-    const up = () => document.querySelector('[data-prerender="methods"]')?.checkVisibility() && !document.querySelector('.loading').checkVisibility();
-    await until(page, 'pre-rendered Methods while the list is held', up);
-    await set('fail');
+    await until(page, 'Methods from a waiting page', methodsUp);
+    await set('ok');
+    await page.waitForLoadState('networkidle');
     await frames(page, 10);
-    check((await page.title()) === 'Methods · Awaiting Placement', 'waiting Methods has its own title');
-    check(await page.evaluate(up), 'Methods stays up when the list fails after leaving a waiting hospital page');
+    check((await page.evaluate(() => document.getElementById('main').innerText)) === direct, 'a late list neither changes Methods nor pulls the reader away');
     await ctx.close();
   }
-  // Methods, scrolled by the reader before the list arrives: the swap does not move them.
+  // A hospital link followed from the bottom of a long page: "Loading…" is on screen, not above it.
   {
-    const { page, ctx, set } = await boot();
-    await page.goto(`${PAGE}#methods`);
-    await page.evaluate(() => window.scrollTo(0, 1500));
-    await set('ok');
-    await settled(page);
-    await frames(page);
-    const y = await page.evaluate(() => window.scrollY);
-    check(Math.abs(y - 1500) < 5, `Methods keeps the reader's place when the list arrives (${y})`);
+    const { page, ctx } = await boot();
+    await page.setViewportSize({ width: 360, height: 500 });
+    await page.goto(PAGE);
+    await until(page, 'the story page', () => !document.documentElement.hasAttribute('data-boot'));
+    await page.evaluate((id) => { window.scrollTo(0, document.body.scrollHeight); location.hash = `#hospital-${id}`; }, hospital.id);
+    await until(page, 'the stand-in in view', () => { const r = document.querySelector('#main [data-waiting]')?.getBoundingClientRect(); return r && r.top >= 0 && r.bottom <= innerHeight; });
     await ctx.close();
   }
   // A calculator link that names a hospital: the story page runs at once with the calculator locked; the hospital's figures

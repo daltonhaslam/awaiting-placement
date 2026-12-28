@@ -1,3 +1,4 @@
+import { hospitalStats } from '../hospitalStats.js';
 import { h } from '../dom.js';
 import { SITE, DISCLAIMER } from '../site.js';
 import { fmt1, fmt2, fmtDate, fmtNum, fmtPct, fmtSigned, isNum, plural } from '../format.js';
@@ -19,24 +20,6 @@ const table = (attrs, head, rows, foot) => h('div', { class: 'dtable__scroll', t
     h('thead', null, h('tr', null, head.map(([label, num]) => h('th', { scope: 'col', class: num ? 'num' : null }, label)))),
     h('tbody', null, rows),
     foot ? h('tfoot', null, foot) : null));
-
-// Pearson correlation of MA share and gap, with the number of hospitals that have both figures (the ones it used);
-// r is null if it cannot be computed.
-function correlation(hospitals) {
-  const xy = list(hospitals).filter((x) => isNum(x.ma) && isNum(x.gap));
-  if (xy.length < 3) return { r: null, n: xy.length };
-  const mean = (k) => xy.reduce((a, x) => a + x[k], 0) / xy.length;
-  const mx = mean('ma');
-  const my = mean('gap');
-  let sxy = 0; let sxx = 0; let syy = 0;
-  for (const x of xy) {
-    sxy += (x.ma - mx) * (x.gap - my);
-    sxx += (x.ma - mx) ** 2;
-    syy += (x.gap - my) ** 2;
-  }
-  const r = sxy / Math.sqrt(sxx * syy);
-  return { r: isNum(r) ? r : null, n: xy.length };
-}
 
 function part(id, title, ...children) {
   return h('section', { class: 'mpart', 'aria-labelledby': id },
@@ -73,9 +56,7 @@ function costReportPart(D) {
   const cc = m.crossCheck;
   const fys = list(m.trendFys);
   const covid = list(m.covidFys);
-  const { r, n: nPaired } = correlation(D.hospitals);
-  const flagged = list(D.hospitals).filter((x) => x.occFlag).length;
-  const checkData = list(D.hospitals).filter((x) => x.checkData).length;
+  const { correlation: { r, n: nPaired }, flagged, checkData, scaled } = D.hospitalStats ?? hospitalStats(D.hospitals);
   const diff = cc?.hcris && cc?.medpac ? Math.max(Math.abs(cc.hcris.ma - cc.medpac.ma), Math.abs(cc.hcris.ffs - cc.medpac.ffs)) : null;
   const medpacSrc = D.content?.medpac?.t41?.src;
   const labels = ruleLabels(m.rules);
@@ -89,7 +70,7 @@ function costReportPart(D) {
       + 'pinned by its SHA-256 hash in pipeline/sources.json in the public code, so a rebuild reads the same bytes; CMS refreshes '
       + 'these files quarterly, so a fresh download can differ.'),
     h('h3', null, 'Definitions'),
-    h('dl', { class: 'defs' }, definitions(m.rules, m, list(D.hospitals).filter((x) => x.periodDays).length).map(([t, d]) => h('div', { class: 'defs__row' }, h('dt', null, t), h('dd', null, d)))),
+    h('dl', { class: 'defs' }, definitions(m.rules, m, scaled).map(([t, d]) => h('div', { class: 'defs__row' }, h('dt', null, t), h('dd', null, d)))),
     h('h3', null, 'Which hospitals are included'),
     h('p', null, `Short-term acute care hospitals only${ccn ? `: those whose CCN ends in ${ccn.acute}. Critical access hospitals use `
       + `a different range (${ccn.cah}) and are not included` : ''}. Each FY${fy} report is checked against the rules below in order `
