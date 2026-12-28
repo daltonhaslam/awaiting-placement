@@ -7,7 +7,7 @@ let uid = 0;
 
 const NO_MATCH = 'No matches. Try a city, a state, or the six-digit CCN.';
 const LOADING = 'Loading the hospital list\u2026';
-const FAILED = 'The hospital list did not load. Check your connection, then type again.';
+const FAILED = 'The hospital list did not load. Check your connection and reload the page.';
 
 // The search box over D's hospitals, which may still be loading when the reader starts to type.
 export const hospitalBox = (D, opts) => omnibox(() => hospitalIndex(D), { load: () => fetchHospitals(D), ...opts });
@@ -85,8 +85,8 @@ export function omnibox(index, { label = 'Find a hospital', placeholder = 'Hospi
     paint(index ? NO_MATCH : LOADING);
     if (index || waiting) return;
     waiting = true;
-    // `open`: a reader who has left the field gets no list popping up behind them.
-    load().then(() => { waiting = false; if (open) search(); }, () => { waiting = false; if (open) paint(FAILED); });
+    // A reader who has left the field gets no list popping up behind them; the arrow keys open it when they come back.
+    load().then(() => { waiting = false; if (open) search(); else results = searchIndex(getIndex(), input.value); }, () => { waiting = false; if (open) paint(FAILED); });
   };
   input.addEventListener('input', search);
   // An arrow key on a closed list opens it first, so the highlight it moves is on screen.

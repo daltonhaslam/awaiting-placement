@@ -8,6 +8,7 @@ import { figure } from '../ui/figure.js';
 import { tableAlt } from '../ui/tableAlt.js';
 import { typedSources, assumptionList, keepIds } from '../ui/source.js';
 import { hospitalBox } from '../ui/omnibox.js';
+import { fetchHospitals } from '../data.js';
 import { DEST_LABEL } from '../ui/sign.js';
 import { link, parseHash } from '../router.js';
 import { bedBoard, boardCounts } from '../charts/bedBoard.js';
@@ -77,6 +78,17 @@ export function renderCalculator(D, { query } = {}) {
     return { inp, x };
   }
   let { inp: inputs, x: hospital } = fromQuery(query);
+  // A link names a hospital before the hospital list has loaded: { q: its query, failed }. The calculator runs on the
+  // link's other values meanwhile, and the note says so. An edit drops it (changed), so a late list never overwrites one.
+  let awaited = null;
+  function awaitHospital(q) {
+    awaited = null;
+    if (D.hospitals || !decodeState(q, D).hospitalId) return;
+    const mine = { q, failed: false };
+    awaited = mine;
+    fetchHospitals(D).then(() => { if (awaited === mine && !gone) restore(q); },
+      () => { if (awaited === mine && !gone) { mine.failed = true; paint(); } });
+  }
   const encoded = () => encodeState(inputs, hospital?.id);
   // The reader has changed a basic the chosen hospital's cost report supplied.
   const editedFromReport = () => {
@@ -385,6 +397,7 @@ export function renderCalculator(D, { query } = {}) {
   function changed(source) {
     show(source);
     touched = true;
+    awaited = null;
     if (queued) return;
     queued = true;
     raf(() => { queued = false; if (!gone) paint(); });
@@ -409,7 +422,12 @@ export function renderCalculator(D, { query } = {}) {
 
     // Start from
     presetBtns.forEach((b, i) => b.setAttribute('aria-pressed', String(D.presets[i] === preset)));
-    if (hospital) {
+    if (awaited) {
+      note.replaceChildren(...(awaited.failed
+        ? ['The hospital in this link did not load, so its cost-report figures are not used here. ',
+          h('button', { type: 'button', class: 'seg__btn', onclick: () => window.location.reload() }, 'Reload the page')]
+        : ['Loading the hospital in this link\u2026']));
+    } else if (hospital) {
       const x = hospital;
       const edited = editedFromReport();
       note.replaceChildren(h('strong', null, x.name), `, ${[x.city, x.st].filter(Boolean).join(', ')}. `,
@@ -532,7 +550,7 @@ export function renderCalculator(D, { query } = {}) {
     });
 
     // Share link, URL, announcement
-    linkInput.value = `${pageUrl()}#calculator?${encoded()}`;
+    linkInput.value = `${pageUrl()}#calculator?${awaited ? awaited.q : encoded()}`;
     copied.textContent = '';
     if (touched) {
       clearTimeout(hashTimer);
@@ -549,15 +567,19 @@ export function renderCalculator(D, { query } = {}) {
     hashTimer = 0;
     liveTimer = 0;
   };
-  restoreHook = (q) => {
+  function restore(q) {
     const next = fromQuery(q);
-    if (encodeState(next.inp, next.x?.id) === encoded()) return;
+    const was = awaited;
+    awaitHospital(q);
+    if (!was && !awaited && encodeState(next.inp, next.x?.id) === encoded()) return;
     inputs = next.inp;
     hospital = next.x;
     show(null);
     paint();
-  };
+  }
+  restoreHook = restore;
 
+  awaitHospital(query);
   show(null);
   paint();
   return root;

@@ -167,5 +167,17 @@ test('typing before the hospital list has loaded: says so, then searches what wa
     await settle();
     assert.ok(opts(list).length >= 2 && !/Loading|did not load/.test(list.textContent), 'results for the text typed meanwhile');
     assert.equal(late.hospitalsById.size, hospitals.length);
+    // Typed, then left the field before the list came: no list pops up, and the arrow keys find the results.
+    const later = loadData({ ...core, hospitalsUrl: 'data/x.json' });
+    const box = hospitalBox(later);
+    const field = box.querySelector('input');
+    field.value = 'fixture';
+    fire(field, 'input');
+    fire(field, 'blur');
+    answers[2]({ ok: true, json: async () => hospitals });
+    await settle();
+    assert.ok(box.querySelector('ul').hasAttribute('hidden'));
+    fire(field, 'keydown', { key: 'ArrowDown' });
+    assert.ok(!box.querySelector('ul').hasAttribute('hidden') && opts(box).length >= 2);
   } finally { globalThis.fetch = realFetch; }
 });

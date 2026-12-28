@@ -18,12 +18,14 @@ export function loadData(raw) {
   return D;
 }
 
-// Loads the hospital list onto D, once. A failed load is forgotten, so the next call tries again.
+// Loads the hospital list onto D, once. A failed load, or one still stalled after a minute, is forgotten, so the next call
+// tries again.
+const TIMEOUT_MS = 60000;
 const loads = new WeakMap();
 export function fetchHospitals(D, { priority = 'auto' } = {}) {
   if (D.hospitals) return Promise.resolve();
   if (!loads.has(D)) {
-    loads.set(D, fetch(D.hospitalsUrl, { priority })
+    loads.set(D, fetch(D.hospitalsUrl, { priority, signal: AbortSignal.timeout?.(TIMEOUT_MS) })
       .then((res) => { if (!res.ok) throw new Error(`hospital list: ${res.status}`); return res.json(); })
       .then((list) => { D.hospitals = list; })
       .catch((e) => { loads.delete(D); throw e; }));

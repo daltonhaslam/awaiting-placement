@@ -1,6 +1,6 @@
 import { h, clear, flushDraws } from './dom.js';
 import { SITE } from './site.js';
-import { onRoute, bootPage, parseHash } from './router.js';
+import { onRoute, bootPage } from './router.js';
 import { loadData, fetchHospitals } from './data.js';
 import { themeButton } from './ui/theme.js';
 import { tooltip } from './ui/tooltip.js';
@@ -60,12 +60,11 @@ function unmount() {
   clear(main);
 }
 
-// The hospital list comes in a file of its own (see data.js). The story page renders without it; Methods (its counts), a
-// hospital's page and a calculator link that names a hospital wait for it. On a first load the pre-rendered page or
-// "Loading…" is already showing; later, a plain "Loading…" stands in, except over a mounted story page, which stays.
-const needsHospitals = (r) => r.view === 'methods' || r.view === 'hospital'
-  || (r.view === 'calculator' && new URLSearchParams(r.query).has('h'));
-let waitingFor = null; // the route waiting for the list, or null
+// The hospital list comes in a file of its own (see data.js). The story page runs without it (its calculator handles a link
+// that names a hospital); Methods (its counts) and a hospital's page wait for it. Until the app's first render, data-boot
+// shows the waiting route's pre-rendered page or "Loading…"; after it, a plain "Loading…" stands in.
+const needsHospitals = (r) => r.view === 'methods' || r.view === 'hospital';
+let waiting = null; // { r, y }: the route waiting for the list, and the scroll position it started at; or null
 function standIn(...children) {
   unmount();
   document.documentElement.removeAttribute('data-boot');
@@ -73,16 +72,21 @@ function standIn(...children) {
   current = 'stand-in';
 }
 function waitForHospitals(r) {
-  waitingFor = r;
-  const mounted = current === 'home' && r.view === 'calculator';
-  if (current !== null && !mounted) standIn(h('p', { role: 'status', 'data-waiting': true }, 'Loading\u2026'));
-  fetchHospitals(D).then(() => { if (waitingFor === r) show(r); }, () => {
-    if (waitingFor !== r) return;
-    waitingFor = null;
+  if (current !== null) standIn(h('p', { role: 'status', 'data-waiting': true }, 'Loading\u2026'));
+  else {
+    document.documentElement.dataset.boot = bootPage(r.view);
+    if (r.section) document.getElementById(r.section)?.scrollIntoView();
+    else if (waiting) window.scrollTo(0, 0); // the reader moved on from another waiting page
+  }
+  const mine = { r, y: window.scrollY };
+  waiting = mine;
+  fetchHospitals(D).then(() => { if (waiting === mine) show(r); }, () => {
+    if (waiting !== mine) return;
     if (current === null && r.view === 'methods') return; // the pre-rendered Methods page is complete: leave it up
+    // A reload, not another fetch: a newer deploy has replaced the file this page names.
     standIn(h('h1', null, 'This page did not load'),
       h('p', { role: 'status' }, 'The hospital list could not be downloaded. Check your connection and try again.'),
-      h('p', null, h('button', { type: 'button', class: 'seg__btn', onclick: () => show(parseHash(window.location.hash)) }, 'Try again')));
+      h('p', null, h('button', { type: 'button', class: 'seg__btn', onclick: () => window.location.reload() }, 'Try again')));
   });
 }
 // Pre-rendered: the build puts the story page and Methods in <main> (see prerender.mjs), and the head script's data-boot
@@ -93,7 +97,9 @@ function show(r) {
   tooltip.hide();
   closeTouchTip();
   if (needsHospitals(r) && !D.hospitals) { waitForHospitals(r); return; }
-  waitingFor = null;
+  // The reader has scrolled the pre-rendered page while it waited for the list: swap it under them, without moving them.
+  const reading = current === null && waiting?.r === r && r.view === 'methods' && Math.abs(window.scrollY - waiting.y) > 4 ? window.scrollY : null;
+  waiting = null;
   const page = bootPage(r.view);
   const key = page === 'other' ? `${r.view}:${r.id ?? ''}` : page; // each hospital is its own page
   if (key !== current) {
@@ -104,14 +110,15 @@ function show(r) {
     flushDraws();
     // A new page puts focus on its heading, so a keyboard or screen-reader user lands where they navigated to. The
     // story page keeps today's behaviour: its sections scroll into view without moving focus.
-    if (key !== 'home') {
+    if (key !== 'home' && reading === null) {
       const h1 = main.querySelector('h1');
       if (h1) { h1.setAttribute('tabindex', '-1'); h1.focus({ preventScroll: true }); }
     }
     if (first) document.documentElement.removeAttribute('data-boot');
     current = key;
   } else if (r.view === 'calculator' && r.query) restoreCalculator(r.query); // a new scenario link while the page is up
-  if (r.section) document.getElementById(r.section)?.scrollIntoView();
+  if (reading !== null) window.scrollTo(0, reading);
+  else if (r.section) document.getElementById(r.section)?.scrollIntoView();
   else window.scrollTo(0, 0);
   if (key === 'home' && !unbindQueue) unbindQueue = bindQueue(D, { slot: queueSlot, root: main });
   document.title = key === 'home' ? HOME_TITLE : `${titleFor(r)} · ${SITE.name}`;

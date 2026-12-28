@@ -38,7 +38,8 @@ for (const hash of ['', '#methods', `#hospital-${id}`, `#calculator?h=${id}&l=ho
 for (const kind of ['.woff2', '.json']) check([...longLived].some((u) => u.endsWith(kind)), `no ${kind} file was requested`);
 for (const url of longLived) {
   const res = await fetch(url);
-  check(/immutable/.test(res.headers.get('cache-control') ?? ''), `${url}: cache-control ${res.headers.get('cache-control')}`);
+  // The data file's name is hashed too, but a year-long header would also stick to a 404 for a file a deploy removed.
+  check((url.endsWith('.json') ? /max-age=86400/ : /immutable/).test(res.headers.get('cache-control') ?? ''), `${url}: cache-control ${res.headers.get('cache-control')}`);
 }
 // Every icon the page links (and the /favicon.ico browsers ask for unprompted) is served: 200, an image type.
 {

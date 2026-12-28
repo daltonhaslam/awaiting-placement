@@ -238,6 +238,51 @@ for (const motion of ['no-preference', 'reduce']) {
     await isUp(page, hospital.name);
     await ctx.close();
   }
+  // A first load still waiting, then Methods: its pre-rendered page shows at once, and stays if the list fails.
+  {
+    const { page, ctx, set } = await boot();
+    await page.goto(`${PAGE}#hospital-${hospital.id}`);
+    await page.evaluate(() => { location.hash = '#methods'; });
+    const up = () => document.querySelector('[data-prerender="methods"]')?.checkVisibility() && !document.querySelector('.loading').checkVisibility();
+    await until(page, 'pre-rendered Methods while the list is held', up);
+    await set('fail');
+    await frames(page, 10);
+    check(await page.evaluate(up), 'Methods stays up when the list fails after leaving a waiting hospital page');
+    await ctx.close();
+  }
+  // Methods, scrolled by the reader before the list arrives: the swap does not move them.
+  {
+    const { page, ctx, set } = await boot();
+    await page.goto(`${PAGE}#methods`);
+    await page.evaluate(() => window.scrollTo(0, 1500));
+    await set('ok');
+    await settled(page);
+    await frames(page);
+    const y = await page.evaluate(() => window.scrollY);
+    check(Math.abs(y - 1500) < 5, `Methods keeps the reader's place when the list arrives (${y})`);
+    await ctx.close();
+  }
+  // A calculator link that names a hospital: the calculator runs at once, takes the hospital when the list comes, says so
+  // if it does not, and never overwrites an edit.
+  {
+    const link = `${PAGE}#calculator?h=${hospital.id}&b=321`;
+    const noteText = (page) => page.textContent('.calc__note');
+    const beds = '.calc__basics input[name="beds"]';
+    for (const end of ['ok', 'fail', 'edit']) {
+      const { page, ctx, set } = await boot();
+      await page.goto(link);
+      await until(page, 'the calculator without the list', () => /^Loading the hospital/.test(document.querySelector('.calc__note')?.textContent) && !document.documentElement.hasAttribute('data-boot'));
+      check((await page.inputValue(beds)) === '321' && (await page.inputValue('.calc__link')).includes(`h=${hospital.id}`), `${end}: link values and link kept while waiting`);
+      if (end === 'edit') await page.fill(beds, '500');
+      await set(end === 'fail' ? 'fail' : 'ok');
+      if (end === 'ok') await until(page, 'the hospital in the note', (n) => document.querySelector('.calc__note').textContent.startsWith(n), hospital.name);
+      if (end === 'fail') await until(page, 'the note to say the hospital did not load', () => /did not load/.test(document.querySelector('.calc__note').textContent));
+      if (end === 'edit') { await page.waitForLoadState('networkidle'); await frames(page, 10); }
+      const want = end === 'edit' ? '500' : '321';
+      check((await page.inputValue(beds)) === want, `${end}: beds ${await page.inputValue(beds)}, expected ${want} (${await noteText(page)})`);
+      await ctx.close();
+    }
+  }
   {
     const { page, ctx, set } = await boot();
     await page.goto(`${PAGE}#methods`);
