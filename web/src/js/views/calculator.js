@@ -78,18 +78,27 @@ export function renderCalculator(D, { query } = {}) {
     return { inp, x };
   }
   let { inp: inputs, x: hospital } = fromQuery(query);
-  // A link names a hospital before the hospital list has loaded: { q: its query, failed }. The calculator runs on the
-  // link's other values meanwhile, and the note says so. An edit drops it (changed), so a late list never overwrites one.
+  // A link names a hospital before the hospital list has loaded: { q: its query, start: the state it gave, failed }. The
+  // calculator runs on the link's other values meanwhile, and the note says so. What the reader changes in that time joins
+  // the link (encoded), so it wins over the hospital's own figures when the list comes.
   let awaited = null;
   function awaitHospital(q) {
     awaited = null;
     if (D.hospitals || !decodeState(q, D).hospitalId) return;
-    const mine = { q, failed: false };
+    const mine = { q, start: encodeState(inputs), failed: false };
     awaited = mine;
-    fetchHospitals(D).then(() => { if (awaited === mine && !gone) restore(q); },
+    fetchHospitals(D).then(() => { if (awaited === mine && !gone) restore(encoded()); },
       () => { if (awaited === mine && !gone) { mine.failed = true; paint(); } });
   }
-  const encoded = () => encodeState(inputs, hospital?.id);
+  const encoded = () => {
+    if (!awaited) return encodeState(inputs, hospital?.id);
+    const [link, was, now] = [awaited.q, awaited.start, encodeState(inputs)].map((x) => new URLSearchParams(x));
+    for (const k of new Set([...was.keys(), ...now.keys()])) {
+      if (was.get(k) === now.get(k)) continue;
+      if (now.has(k)) link.set(k, now.get(k)); else link.delete(k);
+    }
+    return link.toString();
+  };
   // The reader has changed a basic the chosen hospital's cost report supplied.
   const editedFromReport = () => {
     if (!hospital) return false;
@@ -137,7 +146,9 @@ export function renderCalculator(D, { query } = {}) {
       }
       input.value = shown(inputs[key]);
     });
-    controls.push({ input, show });
+    // The reader is partway through typing here (the box is empty or not yet a value the calculator took).
+    const typing = () => document.activeElement === input && input.value !== shown(inputs[key]);
+    controls.push({ input, show, typing });
     return h('div', { class: 'fld' },
       h('label', { class: hideLabel ? 'visually-hidden' : 'fld__label', for: input.id }, label),
       h('span', { class: 'fld__box' },
@@ -177,6 +188,7 @@ export function renderCalculator(D, { query } = {}) {
 
   function usePreset(p) {
     hospital = null;
+    awaited = null;
     for (const k of BASICS) inputs[k] = fit(k, p[k]);
     inputs.hospitalGap = null;
     inputs.lens = lensFor(D, inputs.lens, hospital);
@@ -184,6 +196,7 @@ export function renderCalculator(D, { query } = {}) {
   }
   function useHospital(x) {
     hospital = x;
+    awaited = null;
     Object.assign(inputs, inputsFromHospital(D, x));
     inputs.lens = lensFor(D, inputs.lens, x);
     changed(null);
@@ -397,7 +410,6 @@ export function renderCalculator(D, { query } = {}) {
   function changed(source) {
     show(source);
     touched = true;
-    awaited = null;
     if (queued) return;
     queued = true;
     raf(() => { queued = false; if (!gone) paint(); });
@@ -550,7 +562,7 @@ export function renderCalculator(D, { query } = {}) {
     });
 
     // Share link, URL, announcement
-    linkInput.value = `${pageUrl()}#calculator?${awaited ? awaited.q : encoded()}`;
+    linkInput.value = `${pageUrl()}#calculator?${encoded()}`;
     copied.textContent = '';
     if (touched) {
       clearTimeout(hashTimer);
@@ -569,12 +581,12 @@ export function renderCalculator(D, { query } = {}) {
   };
   function restore(q) {
     const next = fromQuery(q);
-    const was = awaited;
-    awaitHospital(q);
-    if (!was && !awaited && encodeState(next.inp, next.x?.id) === encoded()) return;
+    if (!awaited && (D.hospitals || !decodeState(q, D).hospitalId) && encodeState(next.inp, next.x?.id) === encoded()) return;
+    const busy = controls.find((c) => c.typing?.())?.input ?? null; // left alone: it is read when the reader commits it
     inputs = next.inp;
     hospital = next.x;
-    show(null);
+    awaitHospital(q);
+    show(busy);
     paint();
   }
   restoreHook = restore;

@@ -268,17 +268,27 @@ for (const motion of ['no-preference', 'reduce']) {
     const link = `${PAGE}#calculator?h=${hospital.id}&b=321`;
     const noteText = (page) => page.textContent('.calc__note');
     const beds = '.calc__basics input[name="beds"]';
-    for (const end of ['ok', 'fail', 'edit']) {
+    for (const end of ['ok', 'fail', 'edit', 'typing']) {
       const { page, ctx, set } = await boot();
       await page.goto(link);
       await until(page, 'the calculator without the list', () => /^Loading the hospital/.test(document.querySelector('.calc__note')?.textContent) && !document.documentElement.hasAttribute('data-boot'));
       check((await page.inputValue(beds)) === '321' && (await page.inputValue('.calc__link')).includes(`h=${hospital.id}`), `${end}: link values and link kept while waiting`);
-      if (end === 'edit') await page.fill(beds, '500');
+      if (end === 'edit') {
+        await page.fill(beds, '500');
+        await page.evaluate(() => document.querySelector('input[name="pay"][value="diem"]').click());
+        await until(page, 'the edits in the URL, hospital kept', (id) => /b=500/.test(location.hash) && /p=diem/.test(location.hash) && location.hash.includes(`h=${id}`), hospital.id);
+      }
+      if (end === 'typing') await page.fill(beds, '');
       await set(end === 'fail' ? 'fail' : 'ok');
-      if (end === 'ok') await until(page, 'the hospital in the note', (n) => document.querySelector('.calc__note').textContent.startsWith(n), hospital.name);
+      if (end !== 'fail') await until(page, 'the hospital in the note', (n) => document.querySelector('.calc__note').textContent.startsWith(n), hospital.name);
       if (end === 'fail') await until(page, 'the note to say the hospital did not load', () => /did not load/.test(document.querySelector('.calc__note').textContent));
-      if (end === 'edit') { await page.waitForLoadState('networkidle'); await frames(page, 10); }
-      const want = end === 'edit' ? '500' : '321';
+      if (end === 'edit') check(await page.evaluate(() => document.querySelector('input[name="pay"][value="diem"]').checked), 'edit: the payment choice survives the late hospital');
+      if (end === 'typing') {
+        check((await page.inputValue(beds)) === '', 'typing: a late hospital leaves the box the reader is typing in alone');
+        await page.locator(beds).pressSequentially('444');
+        await page.keyboard.press('Tab');
+      }
+      const want = { edit: '500', typing: '444' }[end] ?? '321';
       check((await page.inputValue(beds)) === want, `${end}: beds ${await page.inputValue(beds)}, expected ${want} (${await noteText(page)})`);
       await ctx.close();
     }
