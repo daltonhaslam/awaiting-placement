@@ -181,3 +181,25 @@ test('typing before the hospital list has loaded: says so, then searches what wa
     assert.ok(!box.querySelector('ul').hasAttribute('hidden') && opts(box).length >= 2);
   } finally { globalThis.fetch = realFetch; }
 });
+
+test('a stalled hospital list is given up after a minute, and the next call starts a new request', async (t) => {
+  const { fetchHospitals } = await import('../src/js/data.js');
+  const { hospitals, ...core } = JSON.parse(readFileSync(new URL('./fixtures/ap.min.json', import.meta.url), 'utf8'));
+  const stalled = loadData({ ...core, hospitalsUrl: 'data/x.json' });
+  const realFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (_, { signal }) => { calls += 1; return new Promise((_ok, fail) => { signal.addEventListener('abort', () => fail(signal.reason)); }); };
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const first = assert.rejects(fetchHospitals(stalled));
+    t.mock.timers.tick(59000);
+    fetchHospitals(stalled).catch(() => {});
+    assert.equal(calls, 1, 'still the same request');
+    t.mock.timers.tick(1000);
+    await first;
+    globalThis.fetch = async () => { calls += 1; return { ok: true, json: async () => hospitals }; };
+    await fetchHospitals(stalled);
+    assert.equal(calls, 2);
+    assert.equal(stalled.hospitals.length, hospitals.length);
+  } finally { globalThis.fetch = realFetch; }
+});

@@ -26,10 +26,13 @@ const arrivals = new WeakMap(); // D -> { promise, resolve }, settled only when 
 export function fetchHospitals(D, { priority = 'auto' } = {}) {
   if (D.hospitals) return Promise.resolve();
   if (!loads.has(D)) {
-    loads.set(D, fetch(D.hospitalsUrl, { priority, signal: AbortSignal.timeout?.(TIMEOUT_MS) })
+    const abort = new AbortController(); // AbortSignal.timeout() is missing in browsers this page still serves
+    const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
+    loads.set(D, fetch(D.hospitalsUrl, { priority, signal: abort.signal })
       .then((res) => { if (!res.ok) throw new Error(`hospital list: ${res.status}`); return res.json(); })
       .then((list) => { D.hospitals = list; arrivals.get(D)?.resolve(); })
-      .catch((e) => { loads.delete(D); throw e; }));
+      .catch((e) => { loads.delete(D); throw e; })
+      .finally(() => clearTimeout(timer)));
   }
   return loads.get(D);
 }
